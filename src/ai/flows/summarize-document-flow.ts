@@ -7,11 +7,16 @@
  * - SummarizeDocumentOutput - The return type for the summarizeDocument function.
  */
 
-import {ai} from '@/ai/genkit';
+import {genkit} from 'genkit';
+import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
 import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 import {Document} from 'langchain/document';
-import {googleAI} from '@genkit-ai/googleai';
+
+const ai = genkit({
+  plugins: [googleAI()],
+  embedder: 'googleai/text-embedding-004',
+});
 
 // Define input and output schemas
 const SummarizeDocumentInputSchema = z.object({
