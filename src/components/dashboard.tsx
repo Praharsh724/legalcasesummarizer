@@ -3,11 +3,58 @@
  * @see https://v0.dev/t/3V5b7zYj7gS
  * Documentation: https://v0.dev/docs#integrating-generated-code-into-your-nextjs-app
  */
+'use client';
+
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { LayoutGrid, FileText, Upload, Search, User } from "lucide-react"
+import { useState } from "react";
+import { summarizeDocument } from "@/ai/flows/summarize-document-flow";
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
 
 export function Dashboard() {
+  const [summary, setSummary] = useState<string | null>(null);
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const { toast } = useToast();
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsSummarizing(true);
+    setSummary(null);
+
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = async () => {
+      const documentDataUri = reader.result as string;
+      try {
+        const result = await summarizeDocument({ documentDataUri });
+        setSummary(result.summary);
+      } catch (error) {
+        console.error("Error summarizing document:", error);
+        toast({
+            title: 'Error',
+            description: 'Failed to summarize the document. Please try again.',
+            variant: 'destructive'
+        })
+      } finally {
+        setIsSummarizing(false);
+      }
+    };
+    reader.onerror = (error) => {
+        console.error("Error reading file:", error);
+        toast({
+            title: 'Error',
+            description: 'Failed to read the file. Please try again.',
+            variant: 'destructive'
+        })
+        setIsSummarizing(false);
+    }
+  };
+
+
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <header className="flex items-center justify-between h-16 px-6 border-b">
@@ -67,14 +114,36 @@ export function Dashboard() {
             <p className="text-muted-foreground mb-6">Upload your first legal case document to get started</p>
             <Button asChild>
               <label htmlFor="file-upload" className="cursor-pointer">
-                <Upload className="w-4 h-4 mr-2" />
-                Upload Case
+                {isSummarizing ? (
+                  <>
+                    <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></span>
+                    Summarizing...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4 mr-2" />
+                    Upload Case
+                  </>
+                )}
               </label>
             </Button>
-            <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+            <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} disabled={isSummarizing}/>
           </div>
         </div>
       </main>
+       <AlertDialog open={!!summary} onOpenChange={() => setSummary(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Case Summary</AlertDialogTitle>
+            <AlertDialogDescription>
+              {summary}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setSummary(null)}>Close</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
