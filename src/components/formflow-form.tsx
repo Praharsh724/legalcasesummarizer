@@ -47,7 +47,7 @@ export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
     defaultValues: {
       name: "",
       email: "",
-      age: undefined,
+      age: "" as any, // Use empty string for controlled component
       color: undefined,
     },
   });
@@ -128,7 +128,7 @@ export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
                    <div className="relative">
                     <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <FormControl>
-                      <Input type="number" placeholder="e.g., 25" {...field} className="pl-9"/>
+                      <Input type="number" placeholder="e.g., 25" {...field} />
                     </FormControl>
                   </div>
                   <FormMessage />
@@ -143,7 +143,7 @@ export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
                   <FormLabel>Favorite Color</FormLabel>
                   <div className="relative">
                      <Palette className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value || ''}>
                       <FormControl>
                         <SelectTrigger className="pl-9">
                           <SelectValue placeholder="Select a color" />
