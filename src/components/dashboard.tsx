@@ -65,10 +65,13 @@ export function Dashboard() {
             </div>
             <h3 className="text-xl font-semibold mb-2">No cases yet</h3>
             <p className="text-muted-foreground mb-6">Upload your first legal case document to get started</p>
-            <Button>
-              <Upload className="w-4 h-4 mr-2" />
-              Upload Case
+            <Button asChild>
+              <label htmlFor="file-upload" className="cursor-pointer">
+                <Upload className="w-4 h-4 mr-2" />
+                Upload Case
+              </label>
             </Button>
+            <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
           </div>
         </div>
       </main>
