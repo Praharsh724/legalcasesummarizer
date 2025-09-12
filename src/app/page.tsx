@@ -1,17 +1,28 @@
-"use client";
-
-import { useState } from 'react';
 import { FormFlowForm } from '@/components/formflow-form';
 import { SubmissionList } from '@/components/submission-list';
 import type { FormSchema } from '@/lib/schema';
 import { FileText } from 'lucide-react';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, orderBy, query } from "firebase/firestore";
 
-export default function Home() {
-  const [submissions, setSubmissions] = useState<FormSchema[]>([]);
+async function getSubmissions() {
+  const submissionsCol = query(collection(db, "submissions"), orderBy("createdAt", "desc"));
+  const submissionSnapshot = await getDocs(submissionsCol);
+  const submissionList = submissionSnapshot.docs.map(doc => {
+    const data = doc.data();
+    return {
+      id: doc.id,
+      name: data.name,
+      email: data.email,
+      age: data.age,
+      color: data.color,
+    };
+  }) as (FormSchema & { id: string })[];
+  return submissionList;
+}
 
-  const handleNewSubmission = (data: FormSchema) => {
-    setSubmissions(prevSubmissions => [data, ...prevSubmissions]);
-  };
+export default async function Home() {
+  const submissions = await getSubmissions();
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen w-full p-4">
@@ -28,7 +39,7 @@ export default function Home() {
             </p>
         </header>
 
-        <FormFlowForm onSubmission={handleNewSubmission} />
+        <FormFlowForm />
         
         <SubmissionList submissions={submissions} />
       </main>

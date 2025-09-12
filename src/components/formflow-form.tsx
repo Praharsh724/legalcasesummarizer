@@ -33,13 +33,8 @@ import { formSchema, type FormSchema } from "@/lib/schema";
 import { submitForm } from "@/app/actions";
 import { useState } from "react";
 import { Loader2, User, AtSign, Hash, Palette } from "lucide-react";
-import { Separator } from "./ui/separator";
 
-interface FormFlowFormProps {
-  onSubmission: (data: FormSchema) => void;
-}
-
-export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
+export function FormFlowForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const form = useForm<FormSchema>({
@@ -47,8 +42,8 @@ export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
     defaultValues: {
       name: "",
       email: "",
-      age: "" as any, // Use empty string for controlled component
-      color: undefined,
+      age: "" as any, 
+      color: "" as any,
     },
   });
 
@@ -62,7 +57,6 @@ export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
           title: "Success!",
           description: "Your information has been submitted.",
         });
-        onSubmission(result.data);
         form.reset();
       } else {
         throw new Error("Submission failed");
@@ -143,7 +137,7 @@ export function FormFlowForm({ onSubmission }: FormFlowFormProps) {
                   <FormLabel>Favorite Color</FormLabel>
                   <div className="relative">
                      <Palette className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value || ''}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger className="pl-9">
                           <SelectValue placeholder="Select a color" />

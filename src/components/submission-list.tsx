@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Table,
   TableBody,
@@ -10,10 +8,9 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { FormSchema } from "@/lib/schema";
-import { AnimatePresence, motion } from "framer-motion";
 
 interface SubmissionListProps {
-  submissions: FormSchema[];
+  submissions: (FormSchema & { id: string })[];
 }
 
 export function SubmissionList({ submissions }: SubmissionListProps) {
@@ -53,16 +50,8 @@ export function SubmissionList({ submissions }: SubmissionListProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <AnimatePresence initial={false}>
-                {submissions.map((submission, index) => (
-                  <motion.tr
-                    key={`${submission.email}-${index}`}
-                    className="overflow-hidden"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.4, ease: "easeInOut" }}
-                  >
+                {submissions.map((submission) => (
+                  <TableRow key={submission.id}>
                       <TableCell className="font-medium">{submission.name}</TableCell>
                       <TableCell>{submission.email}</TableCell>
                       <TableCell className="text-center">{submission.age}</TableCell>
@@ -72,9 +61,8 @@ export function SubmissionList({ submissions }: SubmissionListProps) {
                            <span className="capitalize">{submission.color}</span>
                         </div>
                       </TableCell>
-                  </motion.tr>
+                  </TableRow>
                 ))}
-              </AnimatePresence>
             </TableBody>
           </Table>
         </div>
