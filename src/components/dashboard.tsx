@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { LayoutGrid, FileText, Upload, Search, User } from "lucide-react"
 import { useState } from "react";
-import { summarizeDocument } from "@/ai/flows/summarize-document-flow";
+import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 
 export function Dashboard() {
-  const [summary, setSummary] = useState<string | null>(null);
+  const [summary, setSummary] = useState<SummarizeDocumentOutput | null>(null);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const { toast } = useToast();
 
@@ -31,7 +31,7 @@ export function Dashboard() {
       const documentDataUri = reader.result as string;
       try {
         const result = await summarizeDocument({ documentDataUri });
-        setSummary(result.summary);
+        setSummary(result);
       } catch (error) {
         console.error("Error summarizing document:", error);
         toast({
@@ -132,12 +132,39 @@ export function Dashboard() {
         </div>
       </main>
        <AlertDialog open={!!summary} onOpenChange={() => setSummary(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Case Summary</AlertDialogTitle>
-            <AlertDialogDescription>
-              {summary}
-            </AlertDialogDescription>
+            {summary && (
+              <AlertDialogDescription asChild>
+                <div className="space-y-4 text-sm text-foreground max-h-[70vh] overflow-y-auto">
+                  <div>
+                    <h3 className="font-semibold text-lg">Facts</h3>
+                    <p>{summary.facts}</p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">Issues</h3>
+                    <p>{summary.issues}</p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">Law</h3>
+                    <p>{summary.law}</p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">Analysis</h3>
+                    <p>{summary.analysis}</p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">Conclusion</h3>
+                    <p>{summary.conclusion}</p>
+                  </div>
+                   <div>
+                    <h3 className="font-semibold text-lg">Proofs</h3>
+                    <p>{summary.proofs}</p>
+                  </div>
+                </div>
+              </AlertDialogDescription>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogAction onClick={() => setSummary(null)}>Close</AlertDialogAction>

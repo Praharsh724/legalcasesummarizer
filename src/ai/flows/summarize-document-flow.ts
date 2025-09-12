@@ -20,7 +20,12 @@ const SummarizeDocumentInputSchema = z.object({
 export type SummarizeDocumentInput = z.infer<typeof SummarizeDocumentInputSchema>;
 
 const SummarizeDocumentOutputSchema = z.object({
-    summary: z.string().describe('The summary of the document in filac format, with proofs, not more than 200 words.'),
+  facts: z.string().describe('The facts of the case.'),
+  issues: z.string().describe('The legal issues presented in the case.'),
+  law: z.string().describe('The applicable laws and legal principles.'),
+  analysis: z.string().describe('The analysis and reasoning of the court.'),
+  conclusion: z.string().describe('The conclusion or holding of the court.'),
+  proofs: z.string().describe('The proofs or evidence cited from the document.'),
 });
 export type SummarizeDocumentOutput = z.infer<typeof SummarizeDocumentOutputSchema>;
 
@@ -32,7 +37,15 @@ const prompt = ai.definePrompt({
   name: 'summarizeDocumentPrompt',
   input: {schema: SummarizeDocumentInputSchema},
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. Summarize the following document in FILAC format and include proofs from the document. The summary should be no more than 200 words.
+  prompt: `You are a legal assistant. Summarize the following document. The summary should be no more than 200 words.
+
+Structure your response with the following sections:
+- Facts: The relevant facts of the case.
+- Issues: The legal questions addressed.
+- Law: The laws and rules applied.
+- Analysis: The reasoning and analysis.
+- Conclusion: The final decision or outcome.
+- Proofs: The specific evidence and citations from the document that support your summary.
 
 Document:
 {{media url=documentDataUri}}`,
