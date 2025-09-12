@@ -9,7 +9,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import {pineconeIndex} from '@/ai/services/vector-store';
 import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 import {Document} from 'langchain/document';
 
@@ -104,41 +103,28 @@ const summarizeDocumentFlow = ai.defineFlow(
     const docs = await splitter.splitDocuments([
       new Document({pageContent: text}),
     ]);
+    const chunks = docs.map(d => d.pageContent);
 
-    // 3. Generate embeddings and upsert to Pinecone
-    const docEmbeddings = await ai.embed({
-      content: docs.map(d => d.pageContent),
-    });
-
-    const vectors = docEmbeddings.map((embedding, i) => ({
-      id: `doc-chunk-${i}`,
-      values: embedding,
-      metadata: {
-        text: docs[i].pageContent,
-      },
-    }));
-
-    const index = await pineconeIndex();
-    await index.namespace('legal-summaries').deleteAll();
-    await index.namespace('legal-summaries').upsert(vectors);
-
-    // 4. Create a query embedding for the entire document to find relevant chunks
-    // For summarization, a general query is effective.
+    // 3. Generate embeddings for chunks and query
     const query = 'Summarize the entire legal document';
-    const queryEmbedding = await ai.embed({content: query});
+    const [docEmbeddings, queryEmbedding] = await Promise.all([
+      ai.embed({content: chunks}),
+      ai.embed({content: query}),
+    ]);
 
-    // 5. Query Pinecone
-    const queryResponse = await index.namespace('legal-summaries').query({
-      vector: queryEmbedding,
-      topK: 5, // Retrieve top 5 most relevant chunks
-      includeMetadata: true,
-    });
-
-    // 6. Augment Prompt and Generate Summary
-    const context = queryResponse.matches
-      .map(match => match.metadata?.text)
+    // 4. Find most relevant chunks in-memory
+    const topK = 5;
+    const similarities = docEmbeddings.map(docEmbedding =>
+      cosineSimilarity(docEmbedding, queryEmbedding)
+    );
+    const context = similarities
+      .map((similarity, index) => ({similarity, index}))
+      .sort((a, b) => b.similarity - a.similarity)
+      .slice(0, topK)
+      .map(item => chunks[item.index])
       .join('\n---\n');
-      
+
+    // 5. Augment Prompt and Generate Summary
     const {output} = await ragPrompt({context});
     return output!;
   }
@@ -150,4 +136,25 @@ function dataUriToBuffer(dataUri: string) {
   const mimeType = dataUri.split(';')[0].split(':')[1];
   const buffer = Buffer.from(data, 'base64');
   return {buffer, mimeType};
+}
+
+// Helper for cosine similarity
+function cosineSimilarity(vecA: number[], vecB: number[]): number {
+  if (vecA.length !== vecB.length) {
+    throw new Error('Vectors must have the same length');
+  }
+  let dotProduct = 0;
+  let magA = 0;
+  let magB = 0;
+  for (let i = 0; i < vecA.length; i++) {
+    dotProduct += vecA[i] * vecB[i];
+    magA += vecA[i] * vecA[i];
+    magB += vecB[i] * vecB[i];
+  }
+  magA = Math.sqrt(magA);
+  magB = Math.sqrt(magB);
+  if (magA === 0 || magB === 0) {
+    return 0;
+  }
+  return dotProduct / (magA * magB);
 }
