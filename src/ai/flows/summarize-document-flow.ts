@@ -11,6 +11,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 import {Document} from 'langchain/document';
+import {googleAI} from '@genkit-ai/googleai';
 
 // Define input and output schemas
 const SummarizeDocumentInputSchema = z.object({
@@ -107,9 +108,10 @@ const summarizeDocumentFlow = ai.defineFlow(
 
     // 3. Generate embeddings for chunks and query
     const query = 'Summarize the entire legal document';
+    const textEmbedding004 = googleAI.embedder('text-embedding-004');
     const [docEmbeddings, queryEmbedding] = await Promise.all([
-      ai.embed({content: chunks}),
-      ai.embed({content: query}),
+      ai.embed({model: textEmbedding004, content: chunks}),
+      ai.embed({model: textEmbedding004, content: query}),
     ]);
 
     // 4. Find most relevant chunks in-memory
