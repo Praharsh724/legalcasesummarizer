@@ -137,30 +137,30 @@ export function Dashboard() {
             <AlertDialogTitle>Case Summary</AlertDialogTitle>
             {summary && (
               <AlertDialogDescription asChild>
-                <div className="space-y-4 text-sm text-foreground max-h-[70vh] overflow-y-auto">
+                <div className="space-y-4 text-sm text-foreground max-h-[70vh] overflow-y-auto p-4">
                   <div>
-                    <h3 className="font-semibold text-lg">Facts</h3>
-                    <p>{summary.facts}</p>
+                    <h3 className="font-semibold text-lg mb-1">Facts</h3>
+                    <p className="text-sm text-muted-foreground">{summary.facts}</p>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-lg">Issues</h3>
-                    <p>{summary.issues}</p>
+                   <div className="mt-4">
+                    <h3 className="font-semibold text-lg mb-1">Issues</h3>
+                    <p className="text-sm text-muted-foreground">{summary.issues}</p>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-lg">Law</h3>
-                    <p>{summary.law}</p>
+                   <div className="mt-4">
+                    <h3 className="font-semibold text-lg mb-1">Law</h3>
+                    <p className="text-sm text-muted-foreground">{summary.law}</p>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-lg">Analysis</h3>
-                    <p>{summary.analysis}</p>
+                   <div className="mt-4">
+                    <h3 className="font-semibold text-lg mb-1">Analysis</h3>
+                    <p className="text-sm text-muted-foreground">{summary.analysis}</p>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-lg">Conclusion</h3>
-                    <p>{summary.conclusion}</p>
+                   <div className="mt-4">
+                    <h3 className="font-semibold text-lg mb-1">Conclusion</h3>
+                    <p className="text-sm text-muted-foreground">{summary.conclusion}</p>
                   </div>
-                   <div>
-                    <h3 className="font-semibold text-lg">Proofs</h3>
-                    <p>{summary.proofs}</p>
+                   <div className="mt-4">
+                    <h3 className="font-semibold text-lg mb-1">Proofs</h3>
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{summary.proofs}</p>
                   </div>
                 </div>
               </AlertDialogDescription>

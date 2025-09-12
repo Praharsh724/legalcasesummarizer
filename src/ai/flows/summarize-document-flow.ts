@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview A document summarization AI flow.
+ * @fileOverview A document summarization AI flow using RAG.
  *
  * - summarizeDocument - A function that handles the document summarization process.
  * - SummarizeDocumentInput - The input type for the summarizeDocument function.
@@ -9,7 +9,13 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {pineconeIndex} from '@/ai/services/vector-store';
+import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
+import pdf from 'pdf-parse';
+import mammoth from 'mammoth';
+import {Document} from 'langchain/document';
 
+// Define input and output schemas
 const SummarizeDocumentInputSchema = z.object({
   documentDataUri: z
     .string()
@@ -29,15 +35,21 @@ const SummarizeDocumentOutputSchema = z.object({
 });
 export type SummarizeDocumentOutput = z.infer<typeof SummarizeDocumentOutputSchema>;
 
+// Exported wrapper function
 export async function summarizeDocument(input: SummarizeDocumentInput): Promise<SummarizeDocumentOutput> {
   return summarizeDocumentFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'summarizeDocumentPrompt',
-  input: {schema: SummarizeDocumentInputSchema},
+// RAG-based summarization prompt
+const ragPrompt = ai.definePrompt({
+  name: 'summarizeDocumentRagPrompt',
+  input: {
+    schema: z.object({
+      context: z.string(),
+    }),
+  },
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. Summarize the following document. The summary should be no more than 200 words.
+  prompt: `You are a legal assistant. Based *only* on the context provided, summarize the document. The summary should be no more than 200 words.
 
 Structure your response with the following sections:
 - Facts: The relevant facts of the case.
@@ -47,18 +59,87 @@ Structure your response with the following sections:
 - Conclusion: The final decision or outcome.
 - Proofs: The specific evidence and citations from the document that support your summary.
 
-Document:
-{{media url=documentDataUri}}`,
+Context:
+{{{context}}}
+`,
 });
 
+// Main Genkit flow
 const summarizeDocumentFlow = ai.defineFlow(
   {
     name: 'summarizeDocumentFlow',
     inputSchema: SummarizeDocumentInputSchema,
     outputSchema: SummarizeDocumentOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
+  async ({documentDataUri}) => {
+    // 1. Parse document content
+    const {buffer, mimeType} = dataUriToBuffer(documentDataUri);
+    let text: string;
+    if (mimeType.includes('pdf')) {
+      const data = await pdf(buffer);
+      text = data.text;
+    } else if (
+      mimeType.includes('word') ||
+      mimeType.includes('vnd.openxmlformats-officedocument.wordprocessingml.document')
+    ) {
+      const {value} = await mammoth.extractRawText({buffer});
+      text = value;
+    } else {
+      throw new Error(`Unsupported document type: ${mimeType}`);
+    }
+
+    // 2. Split text into chunks
+    const splitter = new RecursiveCharacterTextSplitter({
+      chunkSize: 1000,
+      chunkOverlap: 100,
+    });
+    const docs = await splitter.splitDocuments([
+      new Document({pageContent: text}),
+    ]);
+
+    // 3. Generate embeddings and upsert to Pinecone
+    const docEmbeddings = await ai.embed({
+      content: docs.map(d => d.pageContent),
+    });
+
+    const vectors = docEmbeddings.map((embedding, i) => ({
+      id: `doc-chunk-${i}`,
+      values: embedding,
+      metadata: {
+        text: docs[i].pageContent,
+      },
+    }));
+
+    const index = await pineconeIndex();
+    await index.namespace('legal-summaries').deleteAll();
+    await index.namespace('legal-summaries').upsert(vectors);
+
+    // 4. Create a query embedding for the entire document to find relevant chunks
+    // For summarization, a general query is effective.
+    const query = 'Summarize the entire legal document';
+    const queryEmbedding = await ai.embed({content: query});
+
+    // 5. Query Pinecone
+    const queryResponse = await index.namespace('legal-summaries').query({
+      vector: queryEmbedding,
+      topK: 5, // Retrieve top 5 most relevant chunks
+      includeMetadata: true,
+    });
+
+    // 6. Augment Prompt and Generate Summary
+    const context = queryResponse.matches
+      .map(match => match.metadata?.text)
+      .join('\n---\n');
+      
+    const {output} = await ragPrompt({context});
     return output!;
   }
 );
+
+// Helper to convert data URI to buffer
+function dataUriToBuffer(dataUri: string) {
+  const data = dataUri.split(',')[1];
+  const mimeType = dataUri.split(';')[0].split(':')[1];
+  const buffer = Buffer.from(data, 'base64');
+  return {buffer, mimeType};
+}
