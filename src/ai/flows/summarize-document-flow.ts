@@ -11,8 +11,6 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import {pineconeIndex} from '@/ai/services/vector-store';
 import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
-import pdf from 'pdf-parse';
-import mammoth from 'mammoth';
 import {Document} from 'langchain/document';
 
 // Define input and output schemas
@@ -76,12 +74,14 @@ const summarizeDocumentFlow = ai.defineFlow(
     const {buffer, mimeType} = dataUriToBuffer(documentDataUri);
     let text: string;
     if (mimeType.includes('pdf')) {
+      const pdf = (await import('pdf-parse')).default;
       const data = await pdf(buffer);
       text = data.text;
     } else if (
       mimeType.includes('word') ||
       mimeType.includes('vnd.openxmlformats-officedocument.wordprocessingml.document')
     ) {
+      const mammoth = (await import('mammoth')).default;
       const {value} = await mammoth.extractRawText({buffer});
       text = value;
     } else {
