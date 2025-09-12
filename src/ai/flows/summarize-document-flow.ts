@@ -20,7 +20,7 @@ const SummarizeDocumentInputSchema = z.object({
 export type SummarizeDocumentInput = z.infer<typeof SummarizeDocumentInputSchema>;
 
 const SummarizeDocumentOutputSchema = z.object({
-    summary: z.string().describe('The summary of the document in filac format, not more than 200 words.'),
+    summary: z.string().describe('The summary of the document in filac format, with proofs, not more than 200 words.'),
 });
 export type SummarizeDocumentOutput = z.infer<typeof SummarizeDocumentOutputSchema>;
 
@@ -32,7 +32,7 @@ const prompt = ai.definePrompt({
   name: 'summarizeDocumentPrompt',
   input: {schema: SummarizeDocumentInputSchema},
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. Summarize the following document in filac format. The summary should be no more than 200 words.
+  prompt: `You are a legal assistant. Summarize the following document in FILAC format and include proofs from the document. The summary should be no more than 200 words.
 
 Document:
 {{media url=documentDataUri}}`,
