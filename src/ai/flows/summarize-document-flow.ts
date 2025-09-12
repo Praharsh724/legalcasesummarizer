@@ -74,9 +74,17 @@ const summarizeDocumentFlow = ai.defineFlow(
     const {buffer, mimeType} = dataUriToBuffer(documentDataUri);
     let text: string;
     if (mimeType.includes('pdf')) {
-      const pdf = (await import('pdf-parse')).default;
-      const data = await pdf(buffer);
-      text = data.text;
+      const PDFParser = (await import('pdf2json')).default;
+      const pdfParser = new PDFParser();
+      text = await new Promise((resolve, reject) => {
+        pdfParser.on('pdfParser_dataError', errData =>
+          reject(new Error(errData.parserError))
+        );
+        pdfParser.on('pdfParser_dataReady', () => {
+          resolve((pdfParser as any).getRawTextContent());
+        });
+        pdfParser.parseBuffer(buffer);
+      });
     } else if (
       mimeType.includes('word') ||
       mimeType.includes('vnd.openxmlformats-officedocument.wordprocessingml.document')
