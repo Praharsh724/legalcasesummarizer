@@ -10,6 +10,7 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
+import {TextSplitter} from 'langchain/text_splitter';
 
 const ai = genkit({
   plugins: [googleAI()],
@@ -99,8 +100,15 @@ const summarizeDocumentFlow = ai.defineFlow(
       throw new Error(`Unsupported document type: ${mimeType}`);
     }
 
-    // 2. Generate Summary
-    const {output} = await simpleSummarizePrompt({documentText: text});
+    // 2. Split text into chunks
+    const splitter = new TextSplitter({
+      chunkSize: 1000,
+      chunkOverlap: 0,
+    });
+    const chunks = await splitter.splitText(text);
+
+    // 3. Generate Summary from chunks
+    const {output} = await simpleSummarizePrompt({documentText: chunks.join('\n\n')});
     return output!;
   }
 );
