@@ -10,7 +10,6 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
-import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 
 const ai = genkit({
   plugins: [googleAI()],
@@ -108,16 +107,8 @@ const summarizeDocumentFlow = ai.defineFlow(
       throw new Error(`Unsupported document type: ${mimeType}`);
     }
 
-    // 2. Split text into chunks (but we'll join them for the prompt)
-    const splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 10000, // Use a large chunk size
-      chunkOverlap: 200,
-    });
-    const chunks = await splitter.splitText(text);
-
-    // 3. Generate Summary from the full text
-    const fullText = chunks.join('\n\n');
-    const {output} = await summarizeDocumentPrompt({documentText: fullText});
+    // 2. Generate Summary from the full text
+    const {output} = await summarizeDocumentPrompt({documentText: text});
     return output!;
   }
 );
