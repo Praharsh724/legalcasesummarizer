@@ -14,6 +14,7 @@ import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 
 const ai = genkit({
   plugins: [googleAI()],
+  model: 'googleai/gemini-2.5-flash',
 });
 
 // Define input and output schemas
@@ -41,28 +42,50 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
   return summarizeDocumentFlow(input);
 }
 
-// Simple summarization prompt
-const simpleSummarizePrompt = ai.definePrompt({
-  name: 'summarizeDocumentSimplePrompt',
+// Prompt to summarize a single chunk
+const refinePrompt = ai.definePrompt({
+  name: 'refinePrompt',
   model: 'googleai/gemini-2.5-flash',
   input: {
     schema: z.object({
-      documentText: z.string(),
+      text: z.string(),
+    }),
+  },
+  output: {
+    schema: z.object({
+      summary: z.string(),
+    }),
+  },
+  prompt: `You are a legal assistant. The following is a chunk of text from a legal document. Please provide a concise summary of this chunk.
+---
+{{{text}}}
+---
+Concise Summary:
+`,
+});
+
+// Prompt to combine summaries into a final summary
+const finalSummarizePrompt = ai.definePrompt({
+  name: 'summarizeDocumentFinalPrompt',
+  model: 'googleai/gemini-2.5-flash',
+  input: {
+    schema: z.object({
+      summaries: z.string(),
     }),
   },
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. Based *only* on the document text provided, summarize the document. The summary should be no more than 200 words.
+  prompt: `You are a legal assistant. You have been provided with a series of summaries from a legal document. Your task is to synthesize these summaries into a single, comprehensive summary.
 
-Structure your response with the following sections:
+Based *only* on the summaries provided, structure your response with the following sections:
 - Facts: The relevant facts of the case.
 - Issues: The legal questions addressed.
 - Law: The laws and rules applied.
 - Analysis: The reasoning and analysis.
 - Conclusion: The final decision or outcome.
-- Proofs: The specific evidence and citations from the document that support your summary.
+- Proofs: The specific evidence and citations mentioned in the summaries.
 
-Document Text:
-{{{documentText}}}
+Summaries:
+{{{summaries}}}
 `,
 });
 
@@ -102,13 +125,22 @@ const summarizeDocumentFlow = ai.defineFlow(
 
     // 2. Split text into chunks
     const splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 1000,
-      chunkOverlap: 0,
+      chunkSize: 1500,
+      chunkOverlap: 100,
     });
     const chunks = await splitter.splitText(text);
 
-    // 3. Generate Summary from chunks
-    const {output} = await simpleSummarizePrompt({documentText: chunks.join('\n\n')});
+    // 3. (Map) Generate a summary for each chunk
+    const chunkSummaries = await Promise.all(
+      chunks.map(async chunk => {
+        const {output} = await refinePrompt({text: chunk});
+        return output?.summary || '';
+      })
+    );
+
+    // 4. (Reduce) Generate the final summary from the chunk summaries
+    const combinedSummaries = chunkSummaries.join('\n\n---\n\n');
+    const {output} = await finalSummarizePrompt({summaries: combinedSummaries});
     return output!;
   }
 );
