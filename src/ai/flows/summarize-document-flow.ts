@@ -125,8 +125,8 @@ const summarizeDocumentFlow = ai.defineFlow(
 
     // 2. Split text into chunks
     const splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 1500,
-      chunkOverlap: 100,
+      chunkSize: 8000,
+      chunkOverlap: 200,
     });
     const chunks = await splitter.splitText(text);
 
