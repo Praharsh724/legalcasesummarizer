@@ -10,7 +10,7 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
-import {TextSplitter} from 'langchain/text_splitter';
+import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 
 const ai = genkit({
   plugins: [googleAI()],
@@ -101,7 +101,7 @@ const summarizeDocumentFlow = ai.defineFlow(
     }
 
     // 2. Split text into chunks
-    const splitter = new TextSplitter({
+    const splitter = new RecursiveCharacterTextSplitter({
       chunkSize: 1000,
       chunkOverlap: 0,
     });
