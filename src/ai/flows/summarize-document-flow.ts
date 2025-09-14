@@ -43,6 +43,7 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
 // Simple summarization prompt
 const simpleSummarizePrompt = ai.definePrompt({
   name: 'summarizeDocumentSimplePrompt',
+  model: 'googleai/gemini-2.5-flash',
   input: {
     schema: z.object({
       documentText: z.string(),
