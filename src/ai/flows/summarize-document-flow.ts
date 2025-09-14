@@ -13,7 +13,6 @@ import {z} from 'zod';
 
 const ai = genkit({
   plugins: [googleAI()],
-  model: 'googleai/gemini-2.5-flash',
 });
 
 // Define input and output schemas
@@ -46,14 +45,12 @@ const summarizeDocumentPrompt = ai.definePrompt({
   name: 'summarizeDocumentPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: {
-    schema: z.object({
-      documentText: z.string(),
-    }),
+    schema: SummarizeDocumentInputSchema,
   },
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. You have been provided with text from a legal document. Your task is to synthesize this document into a single, comprehensive summary.
+  prompt: `You are a legal assistant. You have been provided with a legal document. Your task is to synthesize this document into a single, comprehensive summary.
 
-Based *only* on the document text provided, structure your response with the following sections:
+Based *only* on the document provided, structure your response with the following sections:
 - Facts: The relevant facts of the case.
 - Issues: The legal questions addressed.
 - Law: The laws and rules applied.
@@ -61,8 +58,8 @@ Based *only* on the document text provided, structure your response with the fol
 - Conclusion: The final decision or outcome.
 - Proofs: The specific evidence and citations mentioned.
 
-Document Text:
-{{{documentText}}}
+Document:
+{{media url=documentDataUri}}
 `,
 });
 
@@ -73,50 +70,9 @@ const summarizeDocumentFlow = ai.defineFlow(
     inputSchema: SummarizeDocumentInputSchema,
     outputSchema: SummarizeDocumentOutputSchema,
   },
-  async ({documentDataUri}) => {
-    // 1. Parse document content
-    const {buffer, mimeType} = dataUriToBuffer(documentDataUri);
-    let text: string;
-    if (mimeType.includes('pdf')) {
-      try {
-        const PDFParser = (await import('pdf2json')).default;
-        const pdfParser = new PDFParser();
-        text = await new Promise((resolve, reject) => {
-          pdfParser.on('pdfParser_dataError', errData =>
-            reject(new Error(errData.parserError))
-          );
-          pdfParser.on('pdfParser_dataReady', () => {
-            resolve((pdfParser as any).getRawTextContent());
-          });
-          pdfParser.parseBuffer(buffer);
-        });
-      } catch (error) {
-        console.error('Failed to parse PDF:', error);
-        throw new Error(
-          'Failed to parse the PDF document. It may be corrupted or in an unsupported format.'
-        );
-      }
-    } else if (
-      mimeType.includes('word') ||
-      mimeType.includes('vnd.openxmlformats-officedocument.wordprocessingml.document')
-    ) {
-      const mammoth = (await import('mammoth')).default;
-      const {value} = await mammoth.extractRawText({buffer});
-      text = value;
-    } else {
-      throw new Error(`Unsupported document type: ${mimeType}`);
-    }
-
-    // 2. Generate Summary from the full text
-    const {output} = await summarizeDocumentPrompt({documentText: text});
+  async (input) => {
+    // 1. Generate Summary from the document
+    const {output} = await summarizeDocumentPrompt(input);
     return output!;
   }
 );
-
-// Helper to convert data URI to buffer
-function dataUriToBuffer(dataUri: string) {
-  const data = dataUri.split(',')[1];
-  const mimeType = dataUri.split(';')[0].split(':')[1];
-  const buffer = Buffer.from(data, 'base64');
-  return {buffer, mimeType};
-}
