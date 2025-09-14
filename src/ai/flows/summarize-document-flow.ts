@@ -42,50 +42,28 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
   return summarizeDocumentFlow(input);
 }
 
-// Prompt to summarize a single chunk
-const refinePrompt = ai.definePrompt({
-  name: 'refinePrompt',
+// Prompt to summarize the entire document
+const summarizeDocumentPrompt = ai.definePrompt({
+  name: 'summarizeDocumentPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: {
     schema: z.object({
-      text: z.string(),
-    }),
-  },
-  output: {
-    schema: z.object({
-      summary: z.string(),
-    }),
-  },
-  prompt: `You are a legal assistant. The following is a chunk of text from a legal document. Please provide a concise summary of this chunk.
----
-{{{text}}}
----
-Concise Summary:
-`,
-});
-
-// Prompt to combine summaries into a final summary
-const finalSummarizePrompt = ai.definePrompt({
-  name: 'summarizeDocumentFinalPrompt',
-  model: 'googleai/gemini-2.5-flash',
-  input: {
-    schema: z.object({
-      summaries: z.string(),
+      documentText: z.string(),
     }),
   },
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. You have been provided with a series of summaries from a legal document. Your task is to synthesize these summaries into a single, comprehensive summary.
+  prompt: `You are a legal assistant. You have been provided with text from a legal document. Your task is to synthesize this document into a single, comprehensive summary.
 
-Based *only* on the summaries provided, structure your response with the following sections:
+Based *only* on the document text provided, structure your response with the following sections:
 - Facts: The relevant facts of the case.
 - Issues: The legal questions addressed.
 - Law: The laws and rules applied.
 - Analysis: The reasoning and analysis.
 - Conclusion: The final decision or outcome.
-- Proofs: The specific evidence and citations mentioned in the summaries.
+- Proofs: The specific evidence and citations mentioned.
 
-Summaries:
-{{{summaries}}}
+Document Text:
+{{{documentText}}}
 `,
 });
 
@@ -130,24 +108,16 @@ const summarizeDocumentFlow = ai.defineFlow(
       throw new Error(`Unsupported document type: ${mimeType}`);
     }
 
-    // 2. Split text into chunks
+    // 2. Split text into chunks (but we'll join them for the prompt)
     const splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 8000,
+      chunkSize: 10000, // Use a large chunk size
       chunkOverlap: 200,
     });
     const chunks = await splitter.splitText(text);
 
-    // 3. (Map) Generate a summary for each chunk
-    const chunkSummaries = await Promise.all(
-      chunks.map(async chunk => {
-        const {output} = await refinePrompt({text: chunk});
-        return output?.summary || '';
-      })
-    );
-
-    // 4. (Reduce) Generate the final summary from the chunk summaries
-    const combinedSummaries = chunkSummaries.join('\n\n---\n\n');
-    const {output} = await finalSummarizePrompt({summaries: combinedSummaries});
+    // 3. Generate Summary from the full text
+    const fullText = chunks.join('\n\n');
+    const {output} = await summarizeDocumentPrompt({documentText: fullText});
     return output!;
   }
 );
