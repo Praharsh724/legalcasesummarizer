@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview A document summarization AI flow using RAG.
+ * @fileOverview A document summarization AI flow.
  *
  * - summarizeDocument - A function that handles the document summarization process.
  * - SummarizeDocumentInput - The input type for the summarizeDocument function.
@@ -10,12 +10,9 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
-import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
-import {Document} from 'langchain/document';
 
 const ai = genkit({
   plugins: [googleAI()],
-  embedder: 'googleai/text-embedding-004',
 });
 
 // Define input and output schemas
@@ -43,16 +40,16 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
   return summarizeDocumentFlow(input);
 }
 
-// RAG-based summarization prompt
-const ragPrompt = ai.definePrompt({
-  name: 'summarizeDocumentRagPrompt',
+// Simple summarization prompt
+const simpleSummarizePrompt = ai.definePrompt({
+  name: 'summarizeDocumentSimplePrompt',
   input: {
     schema: z.object({
-      context: z.string(),
+      documentText: z.string(),
     }),
   },
   output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. Based *only* on the context provided, summarize the document. The summary should be no more than 200 words.
+  prompt: `You are a legal assistant. Based *only* on the document text provided, summarize the document. The summary should be no more than 200 words.
 
 Structure your response with the following sections:
 - Facts: The relevant facts of the case.
@@ -62,8 +59,8 @@ Structure your response with the following sections:
 - Conclusion: The final decision or outcome.
 - Proofs: The specific evidence and citations from the document that support your summary.
 
-Context:
-{{{context}}}
+Document Text:
+{{{documentText}}}
 `,
 });
 
@@ -101,38 +98,8 @@ const summarizeDocumentFlow = ai.defineFlow(
       throw new Error(`Unsupported document type: ${mimeType}`);
     }
 
-    // 2. Split text into chunks
-    const splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 1000,
-      chunkOverlap: 100,
-    });
-    const docs = await splitter.splitDocuments([
-      new Document({pageContent: text}),
-    ]);
-    const chunks = docs.map(d => d.pageContent);
-
-    // 3. Generate embeddings for chunks and query
-    const query = 'Summarize the entire legal document';
-    const textEmbedding004 = googleAI.embedder('text-embedding-004');
-    const [docEmbeddings, queryEmbedding] = await Promise.all([
-      ai.embed({model: textEmbedding004, content: chunks}),
-      ai.embed({model: textEmbedding004, content: query}),
-    ]);
-
-    // 4. Find most relevant chunks in-memory
-    const topK = 5;
-    const similarities = docEmbeddings.map(docEmbedding =>
-      cosineSimilarity(docEmbedding, queryEmbedding)
-    );
-    const context = similarities
-      .map((similarity, index) => ({similarity, index}))
-      .sort((a, b) => b.similarity - a.similarity)
-      .slice(0, topK)
-      .map(item => chunks[item.index])
-      .join('\n---\n');
-
-    // 5. Augment Prompt and Generate Summary
-    const {output} = await ragPrompt({context});
+    // 2. Generate Summary
+    const {output} = await simpleSummarizePrompt({documentText: text});
     return output!;
   }
 );
@@ -143,25 +110,4 @@ function dataUriToBuffer(dataUri: string) {
   const mimeType = dataUri.split(';')[0].split(':')[1];
   const buffer = Buffer.from(data, 'base64');
   return {buffer, mimeType};
-}
-
-// Helper for cosine similarity
-function cosineSimilarity(vecA: number[], vecB: number[]): number {
-  if (vecA.length !== vecB.length) {
-    throw new Error('Vectors must have the same length');
-  }
-  let dotProduct = 0;
-  let magA = 0;
-  let magB = 0;
-  for (let i = 0; i < vecA.length; i++) {
-    dotProduct += vecA[i] * vecB[i];
-    magA += vecA[i] * vecA[i];
-    magB += vecB[i] * vecB[i];
-  }
-  magA = Math.sqrt(magA);
-  magB = Math.sqrt(magB);
-  if (magA === 0 || magB === 0) {
-    return 0;
-  }
-  return dotProduct / (magA * magB);
 }
