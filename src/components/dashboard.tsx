@@ -7,7 +7,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { LayoutGrid, FileText, Upload, Search, User } from "lucide-react"
+import { LayoutGrid, FileText, Upload, Search, User, Download } from "lucide-react"
 import { useState } from "react";
 import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
@@ -52,6 +52,49 @@ export function Dashboard() {
         })
         setIsSummarizing(false);
     }
+  };
+
+  const handleDownload = () => {
+    if (!summary) return;
+
+    const content = `
+Case Summary
+============
+
+Facts
+-----
+${summary.facts}
+
+Issues
+------
+${summary.issues}
+
+Law
+---
+${summary.law}
+
+Analysis
+--------
+${summary.analysis}
+
+Conclusion
+----------
+${summary.conclusion}
+
+Proofs
+------
+${summary.proofs}
+    `;
+
+    const blob = new Blob([content.trim()], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'case-summary.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
 
@@ -167,6 +210,10 @@ export function Dashboard() {
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
+             <Button variant="outline" onClick={handleDownload}>
+              <Download className="w-4 h-4 mr-2" />
+              Download
+            </Button>
             <AlertDialogAction onClick={() => setSummary(null)}>Close</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
