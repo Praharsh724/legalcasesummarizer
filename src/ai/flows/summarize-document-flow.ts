@@ -101,17 +101,24 @@ const summarizeDocumentFlow = ai.defineFlow(
     const {buffer, mimeType} = dataUriToBuffer(documentDataUri);
     let text: string;
     if (mimeType.includes('pdf')) {
-      const PDFParser = (await import('pdf2json')).default;
-      const pdfParser = new PDFParser();
-      text = await new Promise((resolve, reject) => {
-        pdfParser.on('pdfParser_dataError', errData =>
-          reject(new Error(errData.parserError))
-        );
-        pdfParser.on('pdfParser_dataReady', () => {
-          resolve((pdfParser as any).getRawTextContent());
+      try {
+        const PDFParser = (await import('pdf2json')).default;
+        const pdfParser = new PDFParser();
+        text = await new Promise((resolve, reject) => {
+          pdfParser.on('pdfParser_dataError', errData =>
+            reject(new Error(errData.parserError))
+          );
+          pdfParser.on('pdfParser_dataReady', () => {
+            resolve((pdfParser as any).getRawTextContent());
+          });
+          pdfParser.parseBuffer(buffer);
         });
-        pdfParser.parseBuffer(buffer);
-      });
+      } catch (error) {
+        console.error('Failed to parse PDF:', error);
+        throw new Error(
+          'Failed to parse the PDF document. It may be corrupted or in an unsupported format.'
+        );
+      }
     } else if (
       mimeType.includes('word') ||
       mimeType.includes('vnd.openxmlformats-officedocument.wordprocessingml.document')
