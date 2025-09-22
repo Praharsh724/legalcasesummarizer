@@ -7,16 +7,29 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { LayoutGrid, FileText, Upload, Search, User, Download } from "lucide-react"
+import { LayoutGrid, FileText, Upload, Search, User, Download, LogOut } from "lucide-react"
 import { useState } from "react";
 import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/auth-context";
+import { useRouter } from "next/navigation";
 
 export function Dashboard() {
   const [summary, setSummary] = useState<SummarizeDocumentOutput | null>(null);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const { toast } = useToast();
+  const { user, loading, logout } = useAuth();
+  const router = useRouter();
+
+  if (loading) {
+    return <div>Loading...</div>
+  }
+
+  if (!user) {
+    router.push('/login');
+    return null;
+  }
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -80,10 +93,6 @@ ${summary.analysis}
 Conclusion
 ----------
 ${summary.conclusion}
-
-Proofs
-------
-${summary.proofs}
     `;
 
     const blob = new Blob([content.trim()], { type: 'text/plain' });
@@ -125,14 +134,14 @@ ${summary.proofs}
           <h1 className="text-xl font-semibold">LegalAssist</h1>
         </div>
         <div className="flex items-center gap-4">
-          <Button variant="default">
-            <LayoutGrid className="w-4 h-4 mr-2" />
-            Dashboard
-          </Button>
-          <Button variant="ghost">
-            <User className="w-4 h-4 mr-2" />
-            Profile
-          </Button>
+            <Button variant="default">
+                <LayoutGrid className="w-4 h-4 mr-2" />
+                Dashboard
+            </Button>
+            <Button variant="ghost" onClick={logout}>
+                <LogOut className="w-4 h-4 mr-2" />
+                Logout
+            </Button>
         </div>
       </header>
       <main className="flex-1 p-6">
@@ -200,10 +209,6 @@ ${summary.proofs}
                    <div className="mt-4">
                     <h3 className="font-semibold text-lg mb-1">Conclusion</h3>
                     <p className="text-sm text-muted-foreground">{summary.conclusion}</p>
-                  </div>
-                   <div className="mt-4">
-                    <h3 className="font-semibold text-lg mb-1">Proofs</h3>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{summary.proofs}</p>
                   </div>
                 </div>
               </AlertDialogDescription>
