@@ -7,13 +7,14 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { LayoutGrid, FileText, Upload, Search, User, Download, LogOut } from "lucide-react"
+import { LayoutGrid, FileText, Upload, Search, LogOut } from "lucide-react"
 import { useEffect, useState } from "react";
 import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/auth-context";
 import { useRouter } from "next/navigation";
+import { Download } from "lucide-react";
 
 export function Dashboard() {
   const [summary, setSummary] = useState<SummarizeDocumentOutput | null>(null);
@@ -29,7 +30,11 @@ export function Dashboard() {
   }, [loading, user, router]);
 
   if (loading || !user) {
-    return <div>Loading...</div>
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary"></div>
+      </div>
+    );
   }
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,11 +51,11 @@ export function Dashboard() {
       try {
         const result = await summarizeDocument({ documentDataUri });
         setSummary(result);
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error summarizing document:", error);
         toast({
-            title: 'Error',
-            description: 'Failed to summarize the document. Please try again.',
+            title: 'Error Summarizing Document',
+            description: error.message || 'An unexpected error occurred.',
             variant: 'destructive'
         })
       } finally {
@@ -60,7 +65,7 @@ export function Dashboard() {
     reader.onerror = (error) => {
         console.error("Error reading file:", error);
         toast({
-            title: 'Error',
+            title: 'Error Reading File',
             description: 'Failed to read the file. Please try again.',
             variant: 'destructive'
         })
@@ -151,36 +156,40 @@ ${summary.conclusion}
             <h2 className="text-3xl font-bold">Dashboard</h2>
             <p className="text-muted-foreground">Manage your legal cases and documents</p>
           </div>
-          <div className="relative mb-8">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search cases by name, court, or year..."
-              className="pl-10 w-full"
-            />
-          </div>
-          <div className="text-center py-16 border rounded-lg border-dashed">
-            <div className="inline-flex items-center justify-center bg-secondary rounded-full p-4 mb-4">
-                <FileText className="w-10 h-10 text-muted-foreground" />
+          
+          <div className="mb-12">
+            <div className="relative mb-8">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Input
+                type="search"
+                placeholder="Search cases (not implemented)..."
+                className="pl-10 w-full"
+                disabled
+                />
             </div>
-            <h3 className="text-xl font-semibold mb-2">No cases yet</h3>
-            <p className="text-muted-foreground mb-6">Upload your first legal case document to get started</p>
-            <Button asChild>
-              <label htmlFor="file-upload" className="cursor-pointer">
-                {isSummarizing ? (
-                  <>
-                    <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></span>
-                    Summarizing...
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-4 h-4 mr-2" />
-                    Upload Case
-                  </>
-                )}
-              </label>
-            </Button>
-            <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} disabled={isSummarizing}/>
+            <div className="text-center py-16 border rounded-lg border-dashed">
+                <div className="inline-flex items-center justify-center bg-secondary rounded-full p-4 mb-4">
+                    <FileText className="w-10 h-10 text-muted-foreground" />
+                </div>
+                <h3 className="text-xl font-semibold mb-2">Summarize a Document</h3>
+                <p className="text-muted-foreground mb-6">Upload a legal case document to get an AI-generated summary.</p>
+                <Button asChild>
+                <label htmlFor="file-upload" className="cursor-pointer">
+                    {isSummarizing ? (
+                    <>
+                        <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></span>
+                        Summarizing...
+                    </>
+                    ) : (
+                    <>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Upload Case
+                    </>
+                    )}
+                </label>
+                </Button>
+                <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} disabled={isSummarizing}/>
+            </div>
           </div>
         </div>
       </main>
