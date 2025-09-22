@@ -90,10 +90,9 @@ export function Dashboard() {
         };
 
         // Save to Firestore
-        const docRef = await addDoc(collection(db, "users", user.uid, "summaries"), newSummaryData);
+        await addDoc(collection(db, "users", user.uid, "summaries"), newSummaryData);
         
-        // Optimistically update the UI
-        setSavedSummaries(prevSummaries => [{...newSummaryData, id: docRef.id}, ...prevSummaries]);
+        // Show the summary dialog immediately
         setActiveSummary(result);
 
       } catch (error: any) {
@@ -135,7 +134,7 @@ ${activeSummary.issues}
 
 Law
 ---
-${activeS_ummary.law}
+${activeSummary.law}
 
 Analysis
 --------
