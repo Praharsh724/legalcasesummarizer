@@ -10,7 +10,6 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
-import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
 
 const ai = genkit({
   plugins: [googleAI()],
@@ -40,64 +39,27 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
   return summarizeDocumentFlow(input);
 }
 
-// Prompt to extract text from a document
-const extractTextPrompt = ai.definePrompt({
-  name: 'extractTextPrompt',
-  model: 'googleai/gemini-1.5-flash-latest',
+// Prompt to summarize the document
+const summarizeDocumentPrompt = ai.definePrompt({
+  name: 'summarizeDocumentPrompt',
+  model: 'googleai/gemini-1.5-pro-latest',
   input: {
-    schema: z.object({
-      documentDataUri: z.string(),
-    }),
-  },
-  prompt: `Extract the full text content from the following document.
-
-Document:
-{{media url=documentDataUri}}
-`,
-});
-
-// Prompt to summarize a chunk of the document
-const summarizeChunkPrompt = ai.definePrompt({
-  name: 'summarizeChunkPrompt',
-  model: 'googleai/gemini-1.5-flash-latest',
-  input: {
-    schema: z.object({
-      chunk: z.string(),
-    }),
+    schema: SummarizeDocumentInputSchema,
   },
   output: {
-    schema: z.object({
-      summary: z.string(),
-    }),
+    schema: SummarizeDocumentOutputSchema,
   },
-  prompt: `You are a legal assistant. The following text is a chunk from a larger legal document. Your task is to extract and summarize the key information from this chunk. Focus on facts, legal arguments, and conclusions.
+  prompt: `You are a legal assistant. Your task is to analyze the provided legal document and generate a structured summary.
 
-Document Chunk:
-{{{chunk}}}
-`,
-});
-
-// Prompt to combine chunk summaries into a final, structured summary
-const finalSummarizePrompt = ai.definePrompt({
-  name: 'finalSummarizePrompt',
-  model: 'googleai/gemini-1.5-flash-latest',
-  input: {
-    schema: z.object({
-      summaries: z.string(),
-    }),
-  },
-  output: {schema: SummarizeDocumentOutputSchema},
-  prompt: `You are a legal assistant. You have been provided with a series of summaries from a legal document. Your task is to synthesize these summaries into a single, comprehensive overview.
-
-Based *only* on the summaries provided, structure your response with the following sections:
+Based *only* on the document provided, structure your response with the following sections:
 - Facts: The relevant facts of the case.
 - Issues: The legal questions addressed.
 - Law: The laws and rules applied.
 - Analysis: The reasoning and analysis.
 - Conclusion: The final decision or outcome.
 
-Summaries:
-{{{summaries}}}
+Document:
+{{media url=documentDataUri}}
 `,
 });
 
@@ -109,32 +71,11 @@ const summarizeDocumentFlow = ai.defineFlow(
     outputSchema: SummarizeDocumentOutputSchema,
   },
   async (input) => {
-    // 1. Extract text from the document using the AI
-    const { response } = await extractTextPrompt(input);
-    const text = response?.text;
-
-    if (!text || !text.trim()) {
-      throw new Error('The document appears to be empty or could not be read by the AI.');
+    // 1. Generate Summary from the document
+    const {output} = await summarizeDocumentPrompt(input);
+    if (!output) {
+      throw new Error('Failed to generate a summary for the document.');
     }
-
-    // 2. Split text into chunks
-    const textSplitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 10000,
-      chunkOverlap: 1000,
-    });
-    const chunks = await textSplitter.createDocuments([text]);
-
-    // 3. (Map) Generate a summary for each chunk concurrently
-    const chunkSummaries = await Promise.all(
-      chunks.map(async (chunk) => {
-        const { output } = await summarizeChunkPrompt({ chunk: chunk.pageContent });
-        return output?.summary ?? '';
-      })
-    );
-
-    // 4. (Reduce) Generate the final summary from the chunk summaries
-    const combinedSummaries = chunkSummaries.join('\n\n---\n\n');
-    const {output} = await finalSummarizePrompt({summaries: combinedSummaries});
-    return output!;
+    return output;
   }
 );
