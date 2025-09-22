@@ -111,7 +111,7 @@ const summarizeDocumentFlow = ai.defineFlow(
   async (input) => {
     // 1. Extract text from the document using the AI
     const { response } = await extractTextPrompt(input);
-    const text = response.text;
+    const text = response?.text;
 
     if (!text || !text.trim()) {
       throw new Error('The document appears to be empty or could not be read by the AI.');
