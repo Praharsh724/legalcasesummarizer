@@ -8,7 +8,7 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { LayoutGrid, FileText, Upload, Search, User, Download, LogOut } from "lucide-react"
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -22,13 +22,14 @@ export function Dashboard() {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
 
-  if (loading) {
-    return <div>Loading...</div>
-  }
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/login');
+    }
+  }, [loading, user, router]);
 
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (loading || !user) {
+    return <div>Loading...</div>
   }
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
