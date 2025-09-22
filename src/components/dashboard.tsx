@@ -15,10 +15,20 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/auth-context";
 import { useRouter } from "next/navigation";
 import { Download } from "lucide-react";
+import { addDoc, collection, onSnapshot, query, orderBy, Timestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+
+type CaseSummary = SummarizeDocumentOutput & {
+  id: string;
+  createdAt: Timestamp;
+};
+
 
 export function Dashboard() {
-  const [summary, setSummary] = useState<SummarizeDocumentOutput | null>(null);
+  const [activeSummary, setActiveSummary] = useState<SummarizeDocumentOutput | null>(null);
   const [isSummarizing, setIsSummarizing] = useState(false);
+  const [savedSummaries, setSavedSummaries] = useState<CaseSummary[]>([]);
   const { toast } = useToast();
   const { user, loading, logout } = useAuth();
   const router = useRouter();
@@ -28,6 +38,22 @@ export function Dashboard() {
       router.push('/login');
     }
   }, [loading, user, router]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const q = query(collection(db, "users", user.uid, "summaries"), orderBy("createdAt", "desc"));
+    
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const summaries: CaseSummary[] = [];
+      querySnapshot.forEach((doc) => {
+        summaries.push({ id: doc.id, ...doc.data() } as CaseSummary);
+      });
+      setSavedSummaries(summaries);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   if (loading || !user) {
     return (
@@ -39,10 +65,10 @@ export function Dashboard() {
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || !user) return;
 
     setIsSummarizing(true);
-    setSummary(null);
+    setActiveSummary(null);
 
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -50,7 +76,15 @@ export function Dashboard() {
       const documentDataUri = reader.result as string;
       try {
         const result = await summarizeDocument({ documentDataUri });
-        setSummary(result);
+        
+        // Save to Firestore
+        await addDoc(collection(db, "users", user.uid, "summaries"), {
+          ...result,
+          createdAt: Timestamp.now()
+        });
+        
+        setActiveSummary(result);
+
       } catch (error: any) {
         console.error("Error summarizing document:", error);
         toast({
@@ -74,7 +108,7 @@ export function Dashboard() {
   };
 
   const handleDownload = () => {
-    if (!summary) return;
+    if (!activeSummary) return;
 
     const content = `
 Case Summary
@@ -82,23 +116,23 @@ Case Summary
 
 Facts
 -----
-${summary.facts}
+${activeSummary.facts}
 
 Issues
 ------
-${summary.issues}
+${activeSummary.issues}
 
 Law
 ---
-${summary.law}
+${activeSummary.law}
 
 Analysis
 --------
-${summary.analysis}
+${activeSummary.analysis}
 
 Conclusion
 ----------
-${summary.conclusion}
+${activeSummary.conclusion}
     `;
 
     const blob = new Blob([content.trim()], { type: 'text/plain' });
@@ -171,7 +205,7 @@ ${summary.conclusion}
                 <div className="inline-flex items-center justify-center bg-secondary rounded-full p-4 mb-4">
                     <FileText className="w-10 h-10 text-muted-foreground" />
                 </div>
-                <h3 className="text-xl font-semibold mb-2">Summarize a Document</h3>
+                <h3 className="text-xl font-semibold mb-2">Summarize a New Document</h3>
                 <p className="text-muted-foreground mb-6">Upload a legal case document to get an AI-generated summary.</p>
                 <Button asChild>
                 <label htmlFor="file-upload" className="cursor-pointer">
@@ -191,34 +225,61 @@ ${summary.conclusion}
                 <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} disabled={isSummarizing}/>
             </div>
           </div>
+          
+          <div>
+            <h3 className="text-2xl font-bold mb-4">Recent Summaries</h3>
+            <div className="space-y-4">
+              {savedSummaries.length > 0 ? (
+                savedSummaries.map((summary) => (
+                  <Card key={summary.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setActiveSummary(summary)}>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Case Summary</CardTitle>
+                      <CardDescription>
+                        {new Date(summary.createdAt.seconds * 1000).toLocaleString()}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="line-clamp-2 text-sm text-muted-foreground">
+                        {summary.facts}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))
+              ) : (
+                <div className="text-center py-12 text-muted-foreground">
+                  <p>No summaries saved yet. Upload a document to get started.</p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </main>
-       <AlertDialog open={!!summary} onOpenChange={() => setSummary(null)}>
+       <AlertDialog open={!!activeSummary} onOpenChange={() => setActiveSummary(null)}>
         <AlertDialogContent className="max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Case Summary</AlertDialogTitle>
-            {summary && (
+            {activeSummary && (
               <AlertDialogDescription asChild>
                 <div className="space-y-4 text-sm text-foreground max-h-[70vh] overflow-y-auto p-4">
                   <div>
                     <h3 className="font-semibold text-lg mb-1">Facts</h3>
-                    <p className="text-sm text-muted-foreground">{summary.facts}</p>
+                    <p className="text-sm text-muted-foreground">{activeSummary.facts}</p>
                   </div>
                    <div className="mt-4">
                     <h3 className="font-semibold text-lg mb-1">Issues</h3>
-                    <p className="text-sm text-muted-foreground">{summary.issues}</p>
+                    <p className="text-sm text-muted-foreground">{activeSummary.issues}</p>
                   </div>
                    <div className="mt-4">
                     <h3 className="font-semibold text-lg mb-1">Law</h3>
-                    <p className="text-sm text-muted-foreground">{summary.law}</p>
+                    <p className="text-sm text-muted-foreground">{activeSummary.law}</p>
                   </div>
                    <div className="mt-4">
                     <h3 className="font-semibold text-lg mb-1">Analysis</h3>
-                    <p className="text-sm text-muted-foreground">{summary.analysis}</p>
+                    <p className="text-sm text-muted-foreground">{activeSummary.analysis}</p>
                   </div>
                    <div className="mt-4">
                     <h3 className="font-semibold text-lg mb-1">Conclusion</h3>
-                    <p className="text-sm text-muted-foreground">{summary.conclusion}</p>
+                    <p className="text-sm text-muted-foreground">{activeSummary.conclusion}</p>
                   </div>
                 </div>
               </AlertDialogDescription>
@@ -229,7 +290,7 @@ ${summary.conclusion}
               <Download className="w-4 h-4 mr-2" />
               Download
             </Button>
-            <AlertDialogAction onClick={() => setSummary(null)}>Close</AlertDialogAction>
+            <AlertDialogAction onClick={() => setActiveSummary(null)}>Close</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
