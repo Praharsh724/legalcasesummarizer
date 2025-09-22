@@ -26,11 +26,11 @@ const SummarizeDocumentInputSchema = z.object({
 export type SummarizeDocumentInput = z.infer<typeof SummarizeDocumentInputSchema>;
 
 const SummarizeDocumentOutputSchema = z.object({
-  facts: z.string().describe('The facts of the case.'),
-  issues: z.string().describe('The legal issues presented in the case.'),
-  law: z.string().describe('The applicable laws and legal principles.'),
-  analysis: z.string().describe('The analysis and reasoning of the court.'),
-  conclusion: z.string().describe('The conclusion or holding of the court.'),
+  facts: z.string().describe('A detailed and comprehensive breakdown of all relevant facts of the case, including the parties involved, the sequence of events, and key evidence presented.'),
+  issues: z.string().describe('A clear and concise list of the legal questions and issues that the court is being asked to resolve.'),
+  law: z.string().describe('A thorough explanation of the applicable laws, statutes, precedents, and legal principles that are relevant to the case.'),
+  analysis: z.string().describe('A detailed analysis and reasoning of how the court applies the law to the facts. This should be the most extensive section, explaining the court\'s thought process.'),
+  conclusion: z.string().describe('The final decision, holding, or outcome of the court, stated clearly and without ambiguity.'),
 });
 export type SummarizeDocumentOutput = z.infer<typeof SummarizeDocumentOutputSchema>;
 
@@ -49,14 +49,15 @@ const summarizeDocumentPrompt = ai.definePrompt({
   output: {
     schema: SummarizeDocumentOutputSchema,
   },
-  prompt: `You are a legal assistant. Your task is to analyze the provided legal document and generate a structured summary.
+  prompt: `You are an expert legal assistant. Your task is to analyze the provided legal document and generate a highly detailed and structured summary.
 
-Based *only* on the document provided, structure your response with the following sections:
-- Facts: The relevant facts of the case.
-- Issues: The legal questions addressed.
-- Law: The laws and rules applied.
-- Analysis: The reasoning and analysis.
-- Conclusion: The final decision or outcome.
+Based *only* on the document provided, structure your response with the following sections. Be as comprehensive and thorough as possible for each one:
+
+- Facts: Provide a detailed and comprehensive breakdown of all relevant facts of the case, including the parties involved, the sequence of events, and key evidence presented.
+- Issues: Clearly and concisely list the legal questions and issues that the court is being asked to resolve.
+- Law: Thoroughly explain the applicable laws, statutes, precedents, and legal principles that are relevant to the case.
+- Analysis: Provide a detailed analysis and reasoning of how the court applies the law to the facts. This should be the most extensive section, explaining the court's thought process step by step.
+- Conclusion: State the final decision, holding, or outcome of the court clearly and without ambiguity.
 
 Document:
 {{media url=documentDataUri}}
