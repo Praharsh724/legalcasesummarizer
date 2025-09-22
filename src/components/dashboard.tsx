@@ -50,10 +50,17 @@ export function Dashboard() {
         summaries.push({ id: doc.id, ...doc.data() } as CaseSummary);
       });
       setSavedSummaries(summaries);
+    }, (error) => {
+        console.error("Error fetching summaries:", error);
+        toast({
+            title: 'Error Fetching Summaries',
+            description: 'Could not retrieve saved summaries from the database.',
+            variant: 'destructive'
+        });
     });
 
     return () => unsubscribe();
-  }, [user]);
+  }, [user, toast]);
 
   if (loading || !user) {
     return (
@@ -77,12 +84,16 @@ export function Dashboard() {
       try {
         const result = await summarizeDocument({ documentDataUri });
         
-        // Save to Firestore
-        await addDoc(collection(db, "users", user.uid, "summaries"), {
+        const newSummaryData = {
           ...result,
           createdAt: Timestamp.now()
-        });
+        };
+
+        // Save to Firestore
+        const docRef = await addDoc(collection(db, "users", user.uid, "summaries"), newSummaryData);
         
+        // Optimistically update the UI
+        setSavedSummaries(prevSummaries => [{...newSummaryData, id: docRef.id}, ...prevSummaries]);
         setActiveSummary(result);
 
       } catch (error: any) {
@@ -124,7 +135,7 @@ ${activeSummary.issues}
 
 Law
 ---
-${activeSummary.law}
+${activeS_ummary.law}
 
 Analysis
 --------
@@ -254,7 +265,7 @@ ${activeSummary.conclusion}
           </div>
         </div>
       </main>
-       <AlertDialog open={!!activeSummary} onOpenChange={() => setActiveSummary(null)}>
+       <AlertDialog open={!!activeSummary} onOpenChange={(isOpen) => !isOpen && setActiveSummary(null)}>
         <AlertDialogContent className="max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Case Summary</AlertDialogTitle>
@@ -297,3 +308,5 @@ ${activeSummary.conclusion}
     </div>
   )
 }
+
+    
