@@ -11,8 +11,6 @@ import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
 import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
-import mammoth from 'mammoth';
-import PdfParser from 'pdf2json';
 
 const ai = genkit({
   plugins: [googleAI()],
@@ -41,6 +39,22 @@ export type SummarizeDocumentOutput = z.infer<typeof SummarizeDocumentOutputSche
 export async function summarizeDocument(input: SummarizeDocumentInput): Promise<SummarizeDocumentOutput> {
   return summarizeDocumentFlow(input);
 }
+
+// Prompt to extract text from a document
+const extractTextPrompt = ai.definePrompt({
+  name: 'extractTextPrompt',
+  model: 'googleai/gemini-1.5-flash-latest',
+  input: {
+    schema: z.object({
+      documentDataUri: z.string(),
+    }),
+  },
+  prompt: `Extract the full text content from the following document.
+
+Document:
+{{media url=documentDataUri}}
+`,
+});
 
 // Prompt to summarize a chunk of the document
 const summarizeChunkPrompt = ai.definePrompt({
@@ -95,41 +109,12 @@ const summarizeDocumentFlow = ai.defineFlow(
     outputSchema: SummarizeDocumentOutputSchema,
   },
   async (input) => {
-    // 1. Extract text from the document
-    const { documentDataUri } = input;
-    const [header, base64Data] = documentDataUri.split(',');
-    const mimeType = header.match(/:(.*?);/)?.[1];
-    const buffer = Buffer.from(base64Data, 'base64');
-    let text = '';
+    // 1. Extract text from the document using the AI
+    const { response } = await extractTextPrompt(input);
+    const text = response.text;
 
-    try {
-      if (mimeType === 'application/pdf') {
-        const pdfParser = new PdfParser();
-        text = await new Promise((resolve, reject) => {
-          pdfParser.on('pdfParser_dataError', errData =>
-            reject(new Error(errData.parserError))
-          );
-          pdfParser.on('pdfParser_dataReady', () => {
-            resolve((pdfParser as any).getRawTextContent());
-          });
-          pdfParser.parseBuffer(buffer);
-        });
-      } else if (
-        mimeType === 'application/msword' ||
-        mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      ) {
-        const { value } = await mammoth.extractRawText({ buffer });
-        text = value;
-      } else {
-        throw new Error(`Unsupported file type: ${mimeType}`);
-      }
-    } catch (e) {
-      console.error('Error parsing document', e);
-      throw new Error('Failed to parse the document. It may be corrupted or in an unsupported format.');
-    }
-
-    if (!text.trim()) {
-      throw new Error('The document appears to be empty or could not be read.');
+    if (!text || !text.trim()) {
+      throw new Error('The document appears to be empty or could not be read by the AI.');
     }
 
     // 2. Split text into chunks
