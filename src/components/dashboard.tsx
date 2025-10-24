@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { LayoutGrid, FileText, Upload, Search, LogOut } from "lucide-react"
 import { useEffect, useState } from "react";
-import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow";
+import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow.ts";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/auth-context";
@@ -307,5 +307,7 @@ ${activeSummary.conclusion}
     </div>
   )
 }
+
+    
 
     
