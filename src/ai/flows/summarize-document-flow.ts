@@ -7,13 +7,8 @@
  * - SummarizeDocumentOutput - The return type for the summarizeDocument function.
  */
 
-import {genkit} from 'genkit';
-import {googleAI} from '@genkit-ai/googleai';
+import { ai } from '@/ai/genkit';
 import {z} from 'zod';
-
-const ai = genkit({
-  plugins: [googleAI()],
-});
 
 // Define input and output schemas
 const SummarizeDocumentInputSchema = z.object({
@@ -42,7 +37,7 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
 // Prompt to summarize the document
 const summarizeDocumentPrompt = ai.definePrompt({
   name: 'summarizeDocumentPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: 'gemini-pro',
   input: {
     schema: SummarizeDocumentInputSchema,
   },
