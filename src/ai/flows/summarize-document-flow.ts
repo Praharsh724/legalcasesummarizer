@@ -37,7 +37,7 @@ export async function summarizeDocument(input: SummarizeDocumentInput): Promise<
 // Prompt to summarize the document
 const summarizeDocumentPrompt = ai.definePrompt({
   name: 'summarizeDocumentPrompt',
-  model: 'gemini-pro',
+  model: 'gemini-2.5-flash',
   input: {
     schema: SummarizeDocumentInputSchema,
   },
