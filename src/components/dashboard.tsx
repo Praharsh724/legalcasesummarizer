@@ -7,7 +7,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { LayoutGrid, FileText, Upload, Search, LogOut } from "lucide-react"
+import { LayoutGrid, FileText, Upload, Search, LogOut, LogIn, UserPlus } from "lucide-react"
 import { useEffect, useState } from "react";
 import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow.ts";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
@@ -18,6 +18,7 @@ import { Download } from "lucide-react";
 import { addDoc, collection, onSnapshot, query, orderBy, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import Link from "next/link";
 
 type CaseSummary = SummarizeDocumentOutput & {
   id: string;
@@ -34,13 +35,11 @@ export function Dashboard() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
+    // Only fetch summaries if the user is logged in.
+    if (!user) {
+      setSavedSummaries([]); // Clear summaries if user logs out
+      return;
     }
-  }, [loading, user, router]);
-
-  useEffect(() => {
-    if (!user) return;
 
     const q = query(collection(db, "users", user.uid, "summaries"), orderBy("createdAt", "desc"));
     
@@ -62,7 +61,7 @@ export function Dashboard() {
     return () => unsubscribe();
   }, [user, toast]);
 
-  if (loading || !user) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary"></div>
@@ -72,7 +71,7 @@ export function Dashboard() {
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file || !user) return;
+    if (!file) return;
 
     setIsSummarizing(true);
     setActiveSummary(null);
@@ -84,15 +83,16 @@ export function Dashboard() {
       try {
         const result = await summarizeDocument({ documentDataUri });
         
-        const newSummaryData = {
-          ...result,
-          createdAt: Timestamp.now()
-        };
-
-        // Save to Firestore
-        await addDoc(collection(db, "users", user.uid, "summaries"), newSummaryData);
+        // If the user is logged in, save the summary to Firestore.
+        if (user) {
+          const newSummaryData = {
+            ...result,
+            createdAt: Timestamp.now()
+          };
+          await addDoc(collection(db, "users", user.uid, "summaries"), newSummaryData);
+        }
         
-        // Show the summary dialog immediately
+        // Show the summary dialog to all users (logged in or not).
         setActiveSummary(result);
 
       } catch (error: any) {
@@ -134,7 +134,7 @@ ${activeSummary.issues}
 
 Law
 ---
-${activeSummary.law}
+${activeSimmary.law}
 
 Analysis
 --------
@@ -184,20 +184,39 @@ ${activeSummary.conclusion}
           <h1 className="text-xl font-semibold">LegalAssist</h1>
         </div>
         <div className="flex items-center gap-4">
-            <Button variant="default">
-                <LayoutGrid className="w-4 h-4 mr-2" />
-                Dashboard
-            </Button>
-            <Button variant="ghost" onClick={logout}>
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
-            </Button>
+            {user ? (
+                <>
+                    <Button variant="default">
+                        <LayoutGrid className="w-4 h-4 mr-2" />
+                        Dashboard
+                    </Button>
+                    <Button variant="ghost" onClick={logout}>
+                        <LogOut className="w-4 h-4 mr-2" />
+                        Logout
+                    </Button>
+                </>
+            ) : (
+                <>
+                    <Button asChild variant="ghost">
+                        <Link href="/login">
+                            <LogIn className="w-4 h-4 mr-2" />
+                            Login
+                        </Link>
+                    </Button>
+                    <Button asChild>
+                         <Link href="/signup">
+                            <UserPlus className="w-4 h-4 mr-2" />
+                            Sign Up
+                        </Link>
+                    </Button>
+                </>
+            )}
         </div>
       </header>
       <main className="flex-1 p-6">
         <div className="max-w-4xl mx-auto">
           <div className="mb-8">
-            <h2 className="text-3xl font-bold">Dashboard</h2>
+            <h2 className="text-3xl font-bold">{user ? `Welcome, ${user.email}`: "Dashboard"}</h2>
             <p className="text-muted-foreground">Manage your legal cases and documents</p>
           </div>
           
@@ -236,32 +255,34 @@ ${activeSummary.conclusion}
             </div>
           </div>
           
-          <div>
-            <h3 className="text-2xl font-bold mb-4">Recent Summaries</h3>
-            <div className="space-y-4">
-              {savedSummaries.length > 0 ? (
-                savedSummaries.map((summary) => (
-                  <Card key={summary.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setActiveSummary(summary)}>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Case Summary</CardTitle>
-                      <CardDescription>
-                        {new Date(summary.createdAt.seconds * 1000).toLocaleString()}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="line-clamp-2 text-sm text-muted-foreground">
-                        {summary.facts}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))
-              ) : (
-                <div className="text-center py-12 text-muted-foreground">
-                  <p>No summaries saved yet. Upload a document to get started.</p>
+          {user && (
+            <div>
+                <h3 className="text-2xl font-bold mb-4">Recent Summaries</h3>
+                <div className="space-y-4">
+                {savedSummaries.length > 0 ? (
+                    savedSummaries.map((summary) => (
+                    <Card key={summary.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setActiveSummary(summary)}>
+                        <CardHeader>
+                        <CardTitle className="text-lg">Case Summary</CardTitle>
+                        <CardDescription>
+                            {new Date(summary.createdAt.seconds * 1000).toLocaleString()}
+                        </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                        <p className="line-clamp-2 text-sm text-muted-foreground">
+                            {summary.facts}
+                        </p>
+                        </CardContent>
+                    </Card>
+                    ))
+                ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                    <p>No summaries saved yet. Upload a document to get started.</p>
+                    </div>
+                )}
                 </div>
-              )}
             </div>
-          </div>
+          )}
         </div>
       </main>
        <AlertDialog open={!!activeSummary} onOpenChange={(isOpen) => !isOpen && setActiveSummary(null)}>
@@ -307,7 +328,3 @@ ${activeSummary.conclusion}
     </div>
   )
 }
-
-    
-
-    
