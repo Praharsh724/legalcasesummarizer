@@ -8,7 +8,7 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { LayoutGrid, FileText, Upload, Search, LogOut, LogIn, UserPlus } from "lucide-react"
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { SummarizeDocumentOutput, summarizeDocument } from "@/ai/flows/summarize-document-flow.ts";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -30,6 +30,7 @@ export function Dashboard() {
   const [activeSummary, setActiveSummary] = useState<SummarizeDocumentOutput | null>(null);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [savedSummaries, setSavedSummaries] = useState<CaseSummary[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const { toast } = useToast();
   const { user, loading, logout } = useAuth();
   const router = useRouter();
@@ -60,6 +61,22 @@ export function Dashboard() {
 
     return () => unsubscribe();
   }, [user, toast]);
+  
+  const filteredSummaries = useMemo(() => {
+    if (!searchQuery) {
+      return savedSummaries;
+    }
+    return savedSummaries.filter((summary) => {
+      const searchTerm = searchQuery.toLowerCase();
+      return (
+        summary.facts.toLowerCase().includes(searchTerm) ||
+        summary.issues.toLowerCase().includes(searchTerm) ||
+        summary.law.toLowerCase().includes(searchTerm) ||
+        summary.analysis.toLowerCase().includes(searchTerm) ||
+        summary.conclusion.toLowerCase().includes(searchTerm)
+      );
+    });
+  }, [searchQuery, savedSummaries]);
 
   if (loading) {
     return (
@@ -134,7 +151,7 @@ ${activeSummary.issues}
 
 Law
 ---
-${activeSimmary.law}
+${activeSummary.law}
 
 Analysis
 --------
@@ -224,10 +241,12 @@ ${activeSummary.conclusion}
             <div className="relative mb-8">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
-                type="search"
-                placeholder="Search cases (not implemented)..."
-                className="pl-10 w-full"
-                disabled
+                  type="search"
+                  placeholder="Search cases by keyword..."
+                  className="pl-10 w-full"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  disabled={!user}
                 />
             </div>
             <div className="text-center py-16 border rounded-lg border-dashed">
@@ -259,8 +278,8 @@ ${activeSummary.conclusion}
             <div>
                 <h3 className="text-2xl font-bold mb-4">Recent Summaries</h3>
                 <div className="space-y-4">
-                {savedSummaries.length > 0 ? (
-                    savedSummaries.map((summary) => (
+                {filteredSummaries.length > 0 ? (
+                    filteredSummaries.map((summary) => (
                     <Card key={summary.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setActiveSummary(summary)}>
                         <CardHeader>
                         <CardTitle className="text-lg">Case Summary</CardTitle>
@@ -277,7 +296,7 @@ ${activeSummary.conclusion}
                     ))
                 ) : (
                     <div className="text-center py-12 text-muted-foreground">
-                    <p>No summaries saved yet. Upload a document to get started.</p>
+                    <p>{searchQuery ? "No summaries match your search." : "No summaries saved yet. Upload a document to get started."}</p>
                     </div>
                 )}
                 </div>
