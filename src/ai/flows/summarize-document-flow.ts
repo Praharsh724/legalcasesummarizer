@@ -17,6 +17,7 @@ const SummarizeDocumentInputSchema = z.object({
     .describe(
       "A document to be summarized, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
     ),
+  wordCount: z.number().optional().describe('The desired word count for the summary.'),
 });
 export type SummarizeDocumentInput = z.infer<typeof SummarizeDocumentInputSchema>;
 
@@ -45,6 +46,9 @@ const summarizeDocumentPrompt = ai.definePrompt({
     schema: SummarizeDocumentOutputSchema,
   },
   prompt: `You are an expert legal assistant. Your task is to analyze the provided legal document and generate a highly detailed and structured summary.
+{{#if wordCount}}
+Please ensure the entire summary is approximately {{wordCount}} words.
+{{/if}}
 
 Based *only* on the document provided, structure your response with the following sections. Be as comprehensive and thorough as possible for each one:
 

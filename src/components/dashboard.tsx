@@ -19,6 +19,7 @@ import { addDoc, collection, onSnapshot, query, orderBy, Timestamp } from "fireb
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import Link from "next/link";
+import { Label } from "./ui/label";
 
 type CaseSummary = SummarizeDocumentOutput & {
   id: string;
@@ -31,6 +32,7 @@ export function Dashboard() {
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [savedSummaries, setSavedSummaries] = useState<CaseSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [wordCount, setWordCount] = useState<number | undefined>(undefined);
   const { toast } = useToast();
   const { user, loading, logout } = useAuth();
   const router = useRouter();
@@ -68,23 +70,17 @@ export function Dashboard() {
     }
     return savedSummaries.filter((summary) => {
       const searchTerm = searchQuery.toLowerCase();
+      // Handle potential undefined fields by providing a default empty string
       return (
-        summary.facts.toLowerCase().includes(searchTerm) ||
-        summary.issues.toLowerCase().includes(searchTerm) ||
-        summary.law.toLowerCase().includes(searchTerm) ||
-        summary.analysis.toLowerCase().includes(searchTerm) ||
-        summary.conclusion.toLowerCase().includes(searchTerm)
+        (summary.facts || '').toLowerCase().includes(searchTerm) ||
+        (summary.issues || '').toLowerCase().includes(searchTerm) ||
+        (summary.law || '').toLowerCase().includes(searchTerm) ||
+        (summary.analysis || '').toLowerCase().includes(searchTerm) ||
+        (summary.conclusion || '').toLowerCase().includes(searchTerm)
       );
     });
   }, [searchQuery, savedSummaries]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -98,7 +94,7 @@ export function Dashboard() {
     reader.onload = async () => {
       const documentDataUri = reader.result as string;
       try {
-        const result = await summarizeDocument({ documentDataUri });
+        const result = await summarizeDocument({ documentDataUri, wordCount });
         
         // If the user is logged in, save the summary to Firestore.
         if (user) {
@@ -201,17 +197,19 @@ ${activeSummary.conclusion}
           <h1 className="text-xl font-semibold">LegalAssist</h1>
         </div>
         <div className="flex items-center gap-4">
-            {user ? (
-                <>
-                    <Button variant="default">
-                        <LayoutGrid className="w-4 h-4 mr-2" />
-                        Dashboard
-                    </Button>
-                    <Button variant="ghost" onClick={logout}>
-                        <LogOut className="w-4 h-4 mr-2" />
-                        Logout
-                    </Button>
-                </>
+            {user || loading ? (
+                 user && (
+                    <>
+                        <Button variant="default">
+                            <LayoutGrid className="w-4 h-4 mr-2" />
+                            Dashboard
+                        </Button>
+                        <Button variant="ghost" onClick={logout}>
+                            <LogOut className="w-4 h-4 mr-2" />
+                            Logout
+                        </Button>
+                    </>
+                 )
             ) : (
                 <>
                     <Button asChild variant="ghost">
@@ -238,38 +236,53 @@ ${activeSummary.conclusion}
           </div>
           
           <div className="mb-12">
-            <div className="relative mb-8">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Search cases by keyword..."
-                  className="pl-10 w-full"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  disabled={!user}
-                />
-            </div>
+             {user && (
+                <div className="relative mb-8">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                    <Input
+                      type="search"
+                      placeholder="Search cases by keyword..."
+                      className="pl-10 w-full"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                </div>
+             )}
             <div className="text-center py-16 border rounded-lg border-dashed">
                 <div className="inline-flex items-center justify-center bg-secondary rounded-full p-4 mb-4">
                     <FileText className="w-10 h-10 text-muted-foreground" />
                 </div>
                 <h3 className="text-xl font-semibold mb-2">Summarize a New Document</h3>
                 <p className="text-muted-foreground mb-6">Upload a legal case document to get an AI-generated summary.</p>
-                <Button asChild>
-                <label htmlFor="file-upload" className="cursor-pointer">
-                    {isSummarizing ? (
-                    <>
-                        <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></span>
-                        Summarizing...
-                    </>
-                    ) : (
-                    <>
-                        <Upload className="w-4 h-4 mr-2" />
-                        Upload Case
-                    </>
-                    )}
-                </label>
-                </Button>
+                <div className="flex justify-center items-center gap-4">
+                    <div className="space-y-2 text-left">
+                        <Label htmlFor="word-count">Desired Word Count (Optional)</Label>
+                        <Input
+                            id="word-count"
+                            type="number"
+                            placeholder="e.g., 250"
+                            className="w-48"
+                            value={wordCount || ''}
+                            onChange={(e) => setWordCount(e.target.value ? parseInt(e.target.value, 10) : undefined)}
+                            disabled={isSummarizing}
+                        />
+                    </div>
+                    <Button asChild className="self-end">
+                        <label htmlFor="file-upload" className="cursor-pointer">
+                            {isSummarizing ? (
+                            <>
+                                <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></span>
+                                Summarizing...
+                            </>
+                            ) : (
+                            <>
+                                <Upload className="w-4 h-4 mr-2" />
+                                Upload & Summarize
+                            </>
+                            )}
+                        </label>
+                    </Button>
+                </div>
                 <input id="file-upload" type="file" className="hidden" accept=".pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} disabled={isSummarizing}/>
             </div>
           </div>
@@ -284,7 +297,7 @@ ${activeSummary.conclusion}
                         <CardHeader>
                         <CardTitle className="text-lg">Case Summary</CardTitle>
                         <CardDescription>
-                            {new Date(summary.createdAt.seconds * 1000).toLocaleString()}
+                            {summary.createdAt ? new Date(summary.createdAt.seconds * 1000).toLocaleString() : 'Date not available'}
                         </CardDescription>
                         </CardHeader>
                         <CardContent>
