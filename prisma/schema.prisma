@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum EmbeddingStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model User {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supabaseAuthId String?  @unique @map("supabase_auth_id") @db.Uuid
+  firebaseUid    String?  @unique @map("firebase_uid")
+  email          String   @unique
+  displayName    String?  @map("display_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  documents   Document[]
+  summaries   Summary[]
+  jobs        SummarizationJob[]
+  chunks      DocumentChunk[]
+  usageEvents UsageEvent[]
+
+  @@map("users")
+}
+
+model Document {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  fileName      String   @map("file_name")
+  mimeType      String   @map("mime_type")
+  byteSize      Int      @map("byte_size")
+  sha256Hash    String   @map("sha256_hash")
+  storagePath   String   @map("storage_path")
+  pageCount     Int?     @map("page_count")
+  extractedText String?  @map("extracted_text")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  summaries Summary[]
+  jobs      SummarizationJob[]
+  chunks    DocumentChunk[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([sha256Hash])
+  @@map("documents")
+}
+
+model SummarizationJob {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  documentId      String?   @map("document_id") @db.Uuid
+  status          JobStatus @default(QUEUED)
+  aiProvider      String    @map("ai_provider")
+  modelName       String    @map("model_name")
+  targetWordCount Int?      @map("target_word_count")
+  errorMessage    String?   @map("error_message")
+  startedAt       DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt     DateTime? @map("completed_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  summary  Summary?
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("summarization_jobs")
+}
+
+model Summary {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  documentId        String?  @map("document_id") @db.Uuid
+  jobId             String?  @unique @map("job_id") @db.Uuid
+  legacyFirestoreId String?  @unique @map("legacy_firestore_id")
+  facts             String
+  issues            String
+  law               String
+  analysis          String
+  conclusion        String
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document?         @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  job      SummarizationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("summaries")
+}
+
+model DocumentChunk {
+  id                  String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId          String                       @map("document_id") @db.Uuid
+  userId              String                       @map("user_id") @db.Uuid
+  chunkIndex          Int                          @map("chunk_index")
+  pageNumber          Int?                         @map("page_number")
+  content             String
+  tokenCount          Int?                         @map("token_count")
+  metadata            Json?
+  embedding           Unsupported("vector(768)")?
+  embeddingModel      String?                      @default("googleai/gemini-embedding-001") @map("embedding_model")
+  embeddingDimensions Int?                         @default(768) @map("embedding_dimensions")
+  embeddingStatus     EmbeddingStatus              @default(PENDING) @map("embedding_status")
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([userId])
+  @@index([embeddingStatus])
+  @@map("document_chunks")
+}
+
+model UsageEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  provider  String
+  modelName String   @map("model_name")
+  tokensIn  Int      @default(0) @map("tokens_in")
+  tokensOut Int      @default(0) @map("tokens_out")
+  cacheHit  Boolean  @default(false) @map("cache_hit")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("usage_events")
+}

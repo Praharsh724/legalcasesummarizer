@@ -1,0 +1,242 @@
+'use client';
+
+import React from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Loader2,
+  ScanText,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  GlassCard,
+  GlassStatusBadge,
+  type StatusTone,
+} from "@/components/ui/glass";
+import {
+  deriveDocumentCardStatus,
+} from "@/lib/ui/processing-presentation";
+
+export interface UploadedDocumentItem {
+  id: string;
+  fileName: string;
+  byteSize: number;
+  pageCount?: number | null;
+  createdAt: string | Date;
+  processingStatus: string | null;
+  hasSummary?: boolean;
+  isIndexedForQa?: boolean;
+  filacStatus?: string;
+  qaStatus?: string;
+  segmentSummary?: {
+    totalSegments: number;
+    completedSegments: number;
+    failedSegments: number;
+  } | null;
+  errorMessage?: string | null;
+}
+
+interface DocumentListProps {
+  documents: UploadedDocumentItem[];
+  isLoading: boolean;
+  error: string | null;
+  onSelectDocument: (doc: UploadedDocumentItem) => void;
+  onStopDocument?: (doc: UploadedDocumentItem) => void;
+  onResumeDocument?: (doc: UploadedDocumentItem) => void;
+  onRetry?: () => void;
+}
+
+function getStatusMeta(doc: UploadedDocumentItem): {
+  label: string;
+  tone: StatusTone;
+  icon: React.ReactNode;
+  filacLabel: string;
+  qaLabel: string;
+} {
+  const card = deriveDocumentCardStatus(doc);
+  if (card.documentLabel === "OCR Required") {
+    return {
+      label: card.documentLabel,
+      tone: card.documentTone,
+      icon: <ScanText className="w-3.5 h-3.5" aria-hidden="true" />,
+      filacLabel: card.filacLabel,
+      qaLabel: card.qaLabel,
+    };
+  }
+  switch (card.documentTone) {
+    case "success":
+      return {
+        label: card.documentLabel,
+        tone: "success",
+        icon: <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />,
+        filacLabel: card.filacLabel,
+        qaLabel: card.qaLabel,
+      };
+    case "info":
+      return {
+        label: card.documentLabel,
+        tone: "info",
+        icon: <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />,
+        filacLabel: card.filacLabel,
+        qaLabel: card.qaLabel,
+      };
+    case "danger":
+      return {
+        label: card.documentLabel,
+        tone: "danger",
+        icon: <XCircle className="w-3.5 h-3.5" aria-hidden="true" />,
+        filacLabel: card.filacLabel,
+        qaLabel: card.qaLabel,
+      };
+    default:
+      return {
+        label: card.documentLabel,
+        tone: "neutral",
+        icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" />,
+        filacLabel: card.filacLabel,
+        qaLabel: card.qaLabel,
+      };
+  }
+}
+
+export function DocumentList({
+  documents,
+  isLoading,
+  error,
+  onSelectDocument,
+  onStopDocument,
+  onResumeDocument,
+  onRetry,
+}: DocumentListProps) {
+  return (
+    <section id="documents-section" aria-labelledby="documents-heading" className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="documents-heading" className="text-xl font-semibold">
+          Uploaded Judgments
+        </h3>
+        <span className="text-xs text-muted-foreground">
+          {documents.length} document{documents.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      {isLoading ? (
+        <GlassCard className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+          <span>Loading uploaded judgments...</span>
+        </GlassCard>
+      ) : error ? (
+        <GlassCard role="alert" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-sm text-rose-700 dark:text-rose-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </span>
+          {onRetry && (
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </GlassCard>
+      ) : documents.length === 0 ? (
+        <GlassCard className="p-8 text-center space-y-2">
+          <FileText className="w-8 h-8 mx-auto text-muted-foreground" aria-hidden="true" />
+          <p className="text-sm font-medium">No uploaded judgment PDFs yet</p>
+          <p className="text-xs text-muted-foreground">
+            Upload a court judgment above to generate a FILAC summary and enable case Q&amp;A.
+          </p>
+        </GlassCard>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {documents.map((doc) => {
+            const meta = getStatusMeta(doc);
+            return (
+              <GlassCard
+                key={doc.id}
+                className="p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="font-medium text-sm truncate" title={doc.fileName}>
+                      {doc.fileName}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {(doc.byteSize / 1024).toFixed(1)} KB
+                      {doc.pageCount ? ` • ${doc.pageCount} pages` : ""}
+                      {" • "}
+                      {new Date(doc.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <GlassStatusBadge tone={meta.tone} icon={meta.icon}>
+                    {meta.label}
+                  </GlassStatusBadge>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/50">
+                  <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+                    <span>Legal Summary: {meta.filacLabel}</span>
+                    <span aria-hidden="true">•</span>
+                    <span>Case-Based Q&amp;A: {meta.qaLabel}</span>
+                    {doc.segmentSummary && doc.segmentSummary.totalSegments > 0 && (
+                      <>
+                        <span aria-hidden="true">•</span>
+                        <span>
+                          Progress: {doc.segmentSummary.completedSegments}/
+                          {doc.segmentSummary.totalSegments} sections
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(doc.processingStatus === "PROCESSING" ||
+                      doc.processingStatus === "QUEUED" ||
+                      doc.filacStatus === "PROCESSING") &&
+                      onStopDocument && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-200"
+                          onClick={() => onStopDocument(doc)}
+                        >
+                          Stop
+                        </Button>
+                      )}
+                    {onResumeDocument &&
+                      doc.processingStatus !== "PROCESSING" &&
+                      doc.processingStatus !== "QUEUED" &&
+                      doc.filacStatus !== "PROCESSING" &&
+                      doc.filacStatus !== "FINALIZING" &&
+                      !doc.errorMessage?.startsWith("OCR_REQUIRED") &&
+                      doc.processingStatus !== "OCR_REQUIRED" &&
+                      (doc.filacStatus !== "COMPLETED" ||
+                        doc.qaStatus === "FAILED") && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="border-sky-500/40 text-sky-700 hover:bg-sky-500/10 dark:text-sky-200"
+                          onClick={() => onResumeDocument(doc)}
+                        >
+                          Resume
+                        </Button>
+                      )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onSelectDocument(doc)}
+                    >
+                      Open Workspace
+                    </Button>
+                  </div>
+                </div>
+              </GlassCard>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

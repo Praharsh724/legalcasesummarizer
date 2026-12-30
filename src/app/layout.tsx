@@ -4,8 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider } from '@/contexts/auth-context';
 
 export const metadata: Metadata = {
-  title: 'LegalAssist',
-  description: 'Manage your legal cases and documents',
+  title: 'LegalAssist — FILAC & Hybrid RAG Legal Intelligence',
+  description: 'Evidence-grounded FILAC summarization and case-based legal Q&A',
 };
 
 export default function RootLayout({
@@ -14,8 +14,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased">
+    <html lang="en" suppressHydrationWarning>
+      <body className="antialiased min-h-screen" suppressHydrationWarning>
         <AuthProvider>
           {children}
           <Toaster />

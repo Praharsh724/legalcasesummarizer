@@ -4,47 +4,65 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 210 40% 98%;
+    --foreground: 220 39% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 220 39% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
+    --popover-foreground: 220 39% 11%;
+    --primary: 224 58% 21%;
     --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
+    --secondary: 214 32% 93%;
+    --secondary-foreground: 220 39% 11%;
+    --muted: 214 28% 94%;
+    --muted-foreground: 215 16% 42%;
+    --accent: 199 95% 60%;
+    --accent-foreground: 220 39% 11%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    --border: 214 28% 86%;
+    --input: 214 28% 86%;
+    --ring: 199 89% 48%;
+    --radius: 0.75rem;
+
+    /* LegalAssist Glassmorphism Design Tokens */
+    --glass-bg: rgba(255, 255, 255, 0.72);
+    --glass-bg-strong: rgba(255, 255, 255, 0.88);
+    --glass-bg-subtle: rgba(248, 250, 252, 0.56);
+    --glass-border: rgba(148, 163, 184, 0.32);
+    --glass-border-strong: rgba(56, 189, 248, 0.42);
+    --glass-shadow: 0 8px 32px rgba(16, 24, 39, 0.08);
+    --glass-blur: 14px;
   }
+
   .dark {
-    --background: 222.2 84% 4.9%;
+    --background: 220 39% 11%;
     --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
+    --card: 222 47% 14%;
     --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
+    --popover: 222 47% 14%;
     --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 217.2 32.6% 17.5%;
+    --primary: 199 95% 60%;
+    --primary-foreground: 220 39% 11%;
+    --secondary: 224 58% 21%;
     --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215.4 16.3% 56.9%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --muted: 217 33% 18%;
+    --muted-foreground: 215 20% 68%;
+    --accent: 199 95% 60%;
+    --accent-foreground: 220 39% 11%;
+    --destructive: 0 68% 48%;
     --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 217.2 91.2% 59.8%;
+    --border: 217 33% 24%;
+    --input: 217 33% 24%;
+    --ring: 199 95% 60%;
+
+    --glass-bg: rgba(16, 24, 39, 0.68);
+    --glass-bg-strong: rgba(23, 37, 84, 0.78);
+    --glass-bg-subtle: rgba(16, 24, 39, 0.48);
+    --glass-border: rgba(148, 163, 184, 0.2);
+    --glass-border-strong: rgba(56, 189, 248, 0.45);
+    --glass-shadow: 0 10px 36px rgba(2, 6, 23, 0.42);
+    --glass-blur: 16px;
   }
 }
 
@@ -54,5 +72,75 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(at 12% 8%, rgba(56, 189, 248, 0.12) 0px, transparent 48%),
+      radial-gradient(at 88% 12%, rgba(23, 37, 84, 0.1) 0px, transparent 50%),
+      radial-gradient(at 50% 95%, rgba(100, 116, 139, 0.08) 0px, transparent 52%);
+    background-attachment: fixed;
+  }
+  .dark body {
+    background-image:
+      radial-gradient(at 12% 8%, rgba(56, 189, 248, 0.14) 0px, transparent 46%),
+      radial-gradient(at 88% 14%, rgba(23, 37, 84, 0.45) 0px, transparent 55%),
+      radial-gradient(at 50% 95%, rgba(15, 23, 42, 0.6) 0px, transparent 55%);
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    border-radius: var(--radius);
+  }
+
+  .glass-panel {
+    background: var(--glass-bg-subtle);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+  }
+
+  .glass-nav {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--glass-border);
+  }
+
+  .glass-sidebar {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-right: 1px solid var(--glass-border);
+  }
+
+  .glass-modal {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .glass-input {
+    background: var(--glass-bg-subtle);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--glass-border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

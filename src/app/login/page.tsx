@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,12 +21,24 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
       router.push('/');
-    } catch (error: any) {
+      router.refresh();
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'An unexpected error occurred.';
       toast({
         title: 'Login Failed',
-        description: error.message,
+        description: message,
         variant: 'destructive',
       });
     } finally {
@@ -36,8 +47,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-      <div className="w-full max-w-md p-8 space-y-6 bg-card rounded-lg shadow-md">
+    <div className="flex items-center justify-center min-h-screen p-4">
+      <div className="glass-card w-full max-w-md p-8 space-y-6">
         <div className="text-center">
           <h1 className="text-3xl font-bold">Login</h1>
           <p className="text-muted-foreground">Access your LegalAssist dashboard</p>
@@ -49,6 +60,7 @@ export default function LoginPage() {
               id="email"
               type="email"
               placeholder="m@example.com"
+              className="glass-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -60,6 +72,7 @@ export default function LoginPage() {
             <Input
               id="password"
               type="password"
+              className="glass-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -72,7 +85,7 @@ export default function LoginPage() {
         </form>
         <div className="text-center">
           <p className="text-sm text-muted-foreground">
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <Link href="/signup" className="font-medium text-primary hover:underline">
               Sign up
             </Link>

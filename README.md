@@ -36,12 +36,21 @@ Follow these instructions to get a copy of the project up and running on your lo
     ```
 
 3.  **Set up environment variables:**
-    Create a file named `.env` in the root of your project and add your Google AI API key. You can get a key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+    Copy `.env.example` to `.env.local` in the root of your project and fill in your credentials. You can get a Gemini key from [Google AI Studio](https://aistudio.google.com/app/apikey) and Firebase config from the Firebase Console.
 
     ```env
+    # Server-side only (never expose with NEXT_PUBLIC_)
     GEMINI_API_KEY=<YOUR_GEMINI_API_KEY>
+
+    # Client-side Firebase Web App configuration
+    NEXT_PUBLIC_FIREBASE_API_KEY=<YOUR_FIREBASE_API_KEY>
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<YOUR_FIREBASE_AUTH_DOMAIN>
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=<YOUR_FIREBASE_PROJECT_ID>
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=<YOUR_FIREBASE_STORAGE_BUCKET>
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<YOUR_FIREBASE_MESSAGING_SENDER_ID>
+    NEXT_PUBLIC_FIREBASE_APP_ID=<YOUR_FIREBASE_APP_ID>
     ```
-    **Important**: Never commit your `.env` file to version control. The included `.gitignore` file already prevents this.
+    **Important**: Never commit `.env` or `.env.local` to version control. The included `.gitignore` file already excludes them.
 
 
 4.  **Run the development server:**

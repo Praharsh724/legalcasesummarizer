@@ -1,0 +1,34 @@
+services:
+  legalcasesummarizer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    image: legal-case-summarizer:prod
+    container_name: legal-case-summarizer
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      HF_CACHE_DIR: /app/.cache/huggingface
+    volumes:
+      - nomic_model_cache:/app/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "2.0"
+        reservations:
+          memory: 1G
+          cpus: "1.0"
+
+volumes:
+  nomic_model_cache:
+    driver: local

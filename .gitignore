@@ -24,6 +24,7 @@
 
 # TSServer
 .tsserver
+tsconfig.tsbuildinfo
 
 # Local Environment Variables
 .env
