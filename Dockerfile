@@ -5,6 +5,8 @@
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app
 
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 
@@ -15,6 +17,8 @@ RUN npm ci
 # ==============================================================================
 FROM node:24-bookworm-slim AS builder
 WORKDIR /app
+
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 
 ARG NEXT_PUBLIC_SUPABASE_URL="https://placeholder.supabase.co"
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY="placeholder-anon-key"
@@ -32,6 +36,8 @@ RUN npx prisma generate && npm run build
 # ==============================================================================
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
+
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
