@@ -39,10 +39,14 @@ export function Dashboard() {
   const [activeSummary, setActiveSummary] = useState<ActiveSummaryView | null>(null);
   const [activeSection, setActiveSection] = useState<WorkspaceNavSection>("overview");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const isProcessingRef = useRef(false);
+  const isUploadingRef = useRef(false);
   isProcessingRef.current = isProcessing;
+  isUploadingRef.current = isUploading;
   const pollingDocIdsRef = useRef<Set<string>>(new Set());
   const completedDocIdsRef = useRef<Set<string>>(new Set());
+  const hasLoadedDocsRef = useRef(false);
   const [currentStage, setCurrentStage] = useState<ProcessingStageKey | null>(null);
   const [analysisProgress, setAnalysisProgress] =
     useState<AnalysisProgressView | null>(null);
@@ -53,6 +57,7 @@ export function Dashboard() {
   const [savedSummaries, setSavedSummaries] = useState<ActiveSummaryView[]>([]);
   const [uploadedDocuments, setUploadedDocuments] = useState<UploadedDocumentItem[]>([]);
   const [isLoadingLists, setIsLoadingLists] = useState(false);
+  const [isRefreshingLists, setIsRefreshingLists] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [wordCount, setWordCount] = useState<number | undefined>(undefined);
@@ -113,13 +118,18 @@ export function Dashboard() {
 
   const fetchWorkspaceData = useCallback(async () => {
     if (!user) {
+      hasLoadedDocsRef.current = false;
       setSavedSummaries([]);
       setUploadedDocuments([]);
       setListError(null);
       return;
     }
 
-    setIsLoadingLists(true);
+    if (!hasLoadedDocsRef.current) {
+      setIsLoadingLists(true);
+    } else {
+      setIsRefreshingLists(true);
+    }
     setListError(null);
 
     try {
@@ -143,21 +153,46 @@ export function Dashboard() {
 
       if (docRes.ok) {
         const docData = (await docRes.json()) as { items?: UploadedDocumentItem[] };
-        const items = docData.items ?? [];
-        setUploadedDocuments(items);
+        const serverItems = docData.items ?? [];
+        hasLoadedDocsRef.current = true;
 
         // Restore active background jobs after page refresh (up to 2 active jobs),
-        // never treating already-completed FILAC documents as active processing.
-        for (const item of items) {
+        // never treating already-completed or paused FILAC documents as active processing.
+        const reconciledServerItems = serverItems.map((item) => {
           if (item.filacStatus === "COMPLETED") {
             completedDocIdsRef.current.add(item.id);
+          } else if (completedDocIdsRef.current.has(item.id)) {
+            return {
+              ...item,
+              filacStatus: "COMPLETED",
+              processingStatus: "COMPLETED",
+              hasSummary: true,
+            };
           }
-        }
-        const activeDocs = items
+          return item;
+        });
+
+        setUploadedDocuments((prev) => {
+          const optimisticActive = prev.filter((d) =>
+            d.id.startsWith("optimistic-")
+          );
+          const merged = [...optimisticActive];
+          const seen = new Set(merged.map((d) => d.id));
+          for (const item of reconciledServerItems) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
+
+        const activeDocs = reconciledServerItems
           .filter(
             (d) =>
               d.filacStatus !== "COMPLETED" &&
               (d.processingStatus === "PROCESSING" ||
+                d.processingStatus === "RESUMING" ||
                 d.processingStatus === "QUEUED")
           )
           .slice(0, 2);
@@ -193,6 +228,7 @@ export function Dashboard() {
       });
     } finally {
       setIsLoadingLists(false);
+      setIsRefreshingLists(false);
     }
   }, [user, toast, pollAnalysisUntilComplete]);
 
@@ -216,6 +252,11 @@ export function Dashboard() {
   }, [searchQuery, savedSummaries]);
 
   const handleStopProcessing = async (targetDocId: string) => {
+    setUploadedDocuments((prev) =>
+      prev.map((d) =>
+        d.id === targetDocId ? { ...d, processingStatus: "PAUSING" } : d
+      )
+    );
     try {
       const res = await fetch(`/api/documents/${targetDocId}/analyze`, {
         method: "DELETE",
@@ -223,24 +264,32 @@ export function Dashboard() {
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(err.error ?? "Could not stop processing.");
+        throw new Error(err.error ?? "Could not pause processing.");
       }
+      const data = (await res.json().catch(() => ({}))) as { status?: string };
+      const nextStatus = data.status === "PAUSING" ? "PAUSING" : "PAUSED";
       pollingDocIdsRef.current.delete(targetDocId);
+      setUploadedDocuments((prev) =>
+        prev.map((d) =>
+          d.id === targetDocId ? { ...d, processingStatus: nextStatus } : d
+        )
+      );
       setIsProcessing(false);
       setCurrentStage(null);
       toast({
-        title: "Processing Stopped",
+        title: "Processing Paused",
         description:
-          "Active analysis was stopped. Completed segment checkpoints remain saved.",
+          "Active analysis was paused safely. Completed segment checkpoints remain saved, and you can upload another judgment or resume later.",
       });
       await fetchWorkspaceData();
     } catch (err) {
       toast({
-        title: "Stop Failed",
+        title: "Pause Failed",
         description:
-          err instanceof Error ? err.message : "Could not stop processing.",
+          err instanceof Error ? err.message : "Could not pause processing.",
         variant: "destructive",
       });
+      await fetchWorkspaceData();
     }
   };
 
@@ -435,8 +484,9 @@ export function Dashboard() {
   };
 
   const processFile = async (file: File) => {
-    if (isProcessing) return;
+    if (isUploadingRef.current) return;
     setLastSelectedFile(file);
+    setIsUploading(true);
     setIsProcessing(true);
     setUploadError(null);
     setDuplicateMessage(null);
@@ -446,6 +496,19 @@ export function Dashboard() {
       file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
     if (user && isPdf) {
+      const optimisticId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const optimisticItem: UploadedDocumentItem = {
+        id: optimisticId,
+        fileName: file.name,
+        byteSize: file.size,
+        pageCount: null,
+        createdAt: new Date().toISOString(),
+        processingStatus: "UPLOADED",
+        filacStatus: "NOT_STARTED",
+        qaStatus: "PENDING",
+      };
+      setUploadedDocuments((prev) => [optimisticItem, ...prev]);
+
       try {
         const formData = new FormData();
         formData.append("file", file);
@@ -459,19 +522,50 @@ export function Dashboard() {
           body: formData,
         });
         const uploadData = await safeReadJson<{
-          document?: { id: string; fileName: string };
+          document?: {
+            id: string;
+            fileName: string;
+            byteSize?: number;
+            pageCount?: number | null;
+            createdAt?: string;
+          };
           deduplicated?: boolean;
           error?: string;
         }>(uploadRes);
         if (!uploadRes.ok || !uploadData.document?.id) {
           throw new Error(uploadData.error ?? "Failed to upload PDF.");
         }
+
+        const serverDoc = uploadData.document;
+        const docId = serverDoc.id;
+
+        // Reconcile optimistic card with canonical server record without duplication
+        setUploadedDocuments((prev) => {
+          const withoutDuplicate = prev.filter(
+            (d) => d.id !== optimisticId && d.id !== docId
+          );
+          const existingServer = prev.find((d) => d.id === docId);
+          const reconciled: UploadedDocumentItem = existingServer ?? {
+            id: docId,
+            fileName: serverDoc.fileName,
+            byteSize: serverDoc.byteSize ?? file.size,
+            pageCount: serverDoc.pageCount ?? null,
+            createdAt: serverDoc.createdAt ?? new Date().toISOString(),
+            processingStatus: "QUEUED",
+            filacStatus: "NOT_STARTED",
+            qaStatus: "PENDING",
+          };
+          return [reconciled, ...withoutDuplicate];
+        });
+
+        // Release upload lock immediately so user can upload another document
+        setIsUploading(false);
+
         if (uploadData.deduplicated) {
           setDuplicateMessage(
             `"${uploadData.document.fileName}" was already uploaded. Reusing existing document record.`
           );
         }
-        const docId = uploadData.document.id;
         setActiveDocId(docId);
 
         setCurrentStage("extracting");
@@ -500,6 +594,13 @@ export function Dashboard() {
           err instanceof Error
             ? err.message
             : "Could not process the uploaded PDF.";
+        setUploadedDocuments((prev) =>
+          prev.map((d) =>
+            d.id === optimisticId
+              ? { ...d, processingStatus: "FAILED", errorMessage: message }
+              : d
+          )
+        );
         setUploadError(message);
         setCurrentStage(null);
         toast({
@@ -508,6 +609,7 @@ export function Dashboard() {
           variant: "destructive",
         });
       } finally {
+        setIsUploading(false);
         setIsProcessing(false);
       }
       return;
@@ -744,6 +846,7 @@ export function Dashboard() {
 
         <DocumentUploadCard
           isProcessing={isProcessing}
+          isUploading={isUploading}
           currentStage={currentStage}
           analysisProgress={analysisProgress}
           qaStatus={qaStatus}
@@ -784,6 +887,7 @@ export function Dashboard() {
           <DocumentList
             documents={uploadedDocuments}
             isLoading={isLoadingLists}
+            isRefreshing={isRefreshingLists}
             error={listError}
             onSelectDocument={handleOpenDocumentWorkspace}
             onStopDocument={(doc) => {
@@ -791,6 +895,11 @@ export function Dashboard() {
             }}
             onResumeDocument={(doc) => {
               void handleResumeDocument(doc);
+            }}
+            onRemoveDocument={(doc) => {
+              setUploadedDocuments((prev) =>
+                prev.filter((d) => d.id !== doc.id)
+              );
             }}
             onRetry={fetchWorkspaceData}
           />

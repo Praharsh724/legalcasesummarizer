@@ -119,11 +119,42 @@ export function deriveDocumentCardStatus(params: {
     };
   }
 
-  if (effectiveFilac === "PROVISIONAL" || effectiveFilac === "PARTIALLY_FAILED") {
+  if (params.processingStatus === "PAUSING") {
+    return {
+      documentLabel: "Pausing...",
+      documentTone: "info",
+      filacLabel: effectiveFilac === "PROVISIONAL" ? "Summary available" : "Pausing...",
+      qaLabel,
+    };
+  }
+
+  if (params.processingStatus === "PAUSED") {
+    return {
+      documentLabel: "Paused",
+      documentTone: "neutral",
+      filacLabel: effectiveFilac === "PROVISIONAL" ? "Summary available" : "Paused",
+      qaLabel,
+    };
+  }
+
+  if (params.processingStatus === "RESUMING") {
+    return {
+      documentLabel: "Resuming",
+      documentTone: "info",
+      filacLabel: "Processing",
+      qaLabel,
+    };
+  }
+
+  if (
+    effectiveFilac === "PROVISIONAL" ||
+    effectiveFilac === "PARTIALLY_FAILED" ||
+    params.processingStatus === "PARTIALLY_COMPLETED"
+  ) {
     return {
       documentLabel: "Summary available",
       documentTone: "info",
-      filacLabel,
+      filacLabel: "Summary available",
       qaLabel,
     };
   }

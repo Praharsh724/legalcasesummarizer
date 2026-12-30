@@ -155,6 +155,7 @@ export async function handleListDocuments(
           completedSegments: number;
           failedSegments: number;
         } | null = null;
+        let jobStateStatus: string | null = null;
         if (deps.chunkRepository) {
           const firstChunk = await deps.chunkRepository.listByDocumentForUser(
             doc.id,
@@ -183,6 +184,7 @@ export async function handleListDocuments(
             meta.phase33JobState && typeof meta.phase33JobState === "object"
               ? (meta.phase33JobState as Record<string, unknown>)
               : null;
+          jobStateStatus = typeof js?.status === "string" ? js.status : null;
           if (js && typeof js.totalSegments === "number" && js.totalSegments > 0) {
             segmentSummary = {
               totalSegments: js.totalSegments,
@@ -193,10 +195,26 @@ export async function handleListDocuments(
             };
           }
         }
-        const effectiveProcessingStatus =
-          filacStatus === "COMPLETED"
-            ? "COMPLETED"
-            : (latestJob?.status ?? null);
+        let effectiveProcessingStatus: string = latestJob?.status ?? "UPLOADED";
+        if (filacStatus === "COMPLETED") {
+          effectiveProcessingStatus = "COMPLETED";
+        } else if (jobStateStatus === "PAUSING") {
+          effectiveProcessingStatus = "PAUSING";
+        } else if (
+          jobStateStatus === "PAUSED" ||
+          latestJob?.errorMessage === "PAUSED_BY_USER"
+        ) {
+          effectiveProcessingStatus = "PAUSED";
+        } else if (jobStateStatus === "RESUMING") {
+          effectiveProcessingStatus = "RESUMING";
+        } else if (
+          filacStatus === "PROVISIONAL" ||
+          filacStatus === "PARTIALLY_FAILED"
+        ) {
+          effectiveProcessingStatus = "PARTIALLY_COMPLETED";
+        } else if (!latestJob?.status) {
+          effectiveProcessingStatus = doc.extractedText ? "QUEUED" : "UPLOADED";
+        }
         return {
           id: doc.id,
           fileName: doc.fileName,
@@ -208,7 +226,9 @@ export async function handleListDocuments(
           updatedAt: doc.updatedAt,
           processingStatus: effectiveProcessingStatus,
           errorMessage:
-            filacStatus === "COMPLETED" ? null : (latestJob?.errorMessage ?? null),
+            filacStatus === "COMPLETED" || effectiveProcessingStatus === "PAUSED"
+              ? null
+              : (latestJob?.errorMessage ?? null),
           hasSummary,
           isIndexedForQa,
           filacStatus,

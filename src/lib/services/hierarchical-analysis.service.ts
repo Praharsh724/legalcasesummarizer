@@ -52,10 +52,14 @@ export interface DurableJobProgressState {
   status:
     | "QUEUED"
     | "PROCESSING"
+    | "PAUSING"
+    | "PAUSED"
+    | "RESUMING"
     | "QUOTA_WAITING"
     | "COMPLETED"
     | "PARTIAL_FAILURE"
     | "FAILED";
+  pauseRequested?: boolean;
   totalSegments: number;
   completedSegments: number;
   failedSegments: number;
@@ -438,6 +442,7 @@ export class HierarchicalAnalysisService {
         quotaWaitUntil: state.quotaWaitUntil ?? null,
         quotaWaitReason: state.quotaWaitReason ?? null,
         lastProviderStatus: state.lastProviderStatus ?? null,
+        pauseRequested: state.status === "PAUSING" || state.status === "PAUSED",
         updatedAt: new Date().toISOString(),
       };
       try {
@@ -471,6 +476,33 @@ export class HierarchicalAnalysisService {
       }
     };
 
+    let pausedByUser = false;
+    const isPauseRequested = async (): Promise<boolean> => {
+      if (pausedByUser) return true;
+      try {
+        const latestChunks = await this.deps.chunkRepository.listByDocumentForUser(
+          doc.id,
+          params.userId,
+          1
+        );
+        const latestAnchor = latestChunks[0];
+        if (!latestAnchor) return false;
+        const latestMeta = toRecord(latestAnchor.metadata);
+        const latestJobState = toRecord(latestMeta.phase33JobState);
+        if (
+          latestJobState.pauseRequested === true ||
+          latestJobState.status === "PAUSING" ||
+          latestJobState.status === "PAUSED"
+        ) {
+          pausedByUser = true;
+          return true;
+        }
+      } catch {
+        // Ignore transient read error during pause check
+      }
+      return false;
+    };
+
     await persistJobProgress({
       status: "PROCESSING",
       completedCount: reusedSegments,
@@ -486,12 +518,9 @@ export class HierarchicalAnalysisService {
       let cursor = 0;
       const runWorker = async () => {
         while (cursor < pendingSegments.length) {
-          if (params.signal?.aborted) {
-            throw new HierarchicalAnalysisError(
-              "Hierarchical analysis cancelled.",
-              "ANALYSIS_CANCELLED",
-              499
-            );
+          if (params.signal?.aborted || (await isPauseRequested())) {
+            pausedByUser = true;
+            break;
           }
 
           const seg = pendingSegments[cursor++];
@@ -638,8 +667,13 @@ export class HierarchicalAnalysisService {
             const failedSoFar = segmentResults.filter(
               (s) => s && s.status === "FAILED"
             ).length;
+            const pausePending = pausedByUser || (await isPauseRequested());
             await persistJobProgress({
-              status: quotaWaitUntil ? "QUOTA_WAITING" : "PROCESSING",
+              status: pausePending
+                ? "PAUSING"
+                : quotaWaitUntil
+                  ? "QUOTA_WAITING"
+                  : "PROCESSING",
               completedCount: completedSoFar,
               failedCount: failedSoFar,
               quotaWaitUntil,
@@ -647,14 +681,16 @@ export class HierarchicalAnalysisService {
               lastProviderStatus,
             });
             // Advance job.updatedAt heartbeat so long active jobs are not treated as stale
-            try {
-              await this.deps.jobRepository.updateStatusForUser({
-                id: jobId,
-                userId: params.userId,
-                status: "PROCESSING",
-              });
-            } catch {
-              // Heartbeat failure must never abort active segment processing
+            if (!pausePending) {
+              try {
+                await this.deps.jobRepository.updateStatusForUser({
+                  id: jobId,
+                  userId: params.userId,
+                  status: "PROCESSING",
+                });
+              } catch {
+                // Heartbeat failure must never abort active segment processing
+              }
             }
           }
         }
@@ -662,6 +698,49 @@ export class HierarchicalAnalysisService {
 
       const workerCount = Math.min(concurrency, Math.max(1, pendingSegments.length));
       await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+
+      if (pausedByUser || (await isPauseRequested())) {
+        const completedSoFar = segmentResults.filter(
+          (s) => s && s.status === "COMPLETED"
+        ).length;
+        const failedSoFar = segmentResults.filter(
+          (s) => s && s.status === "FAILED"
+        ).length;
+        await this.deps.jobRepository.updateStatusForUser({
+          id: jobId,
+          userId: params.userId,
+          status: "QUEUED",
+          errorMessage: "PAUSED_BY_USER",
+          completedAt: null,
+        });
+        await persistJobProgress({
+          status: "PAUSED",
+          completedCount: completedSoFar,
+          failedCount: failedSoFar,
+          quotaWaitUntil: null,
+          quotaWaitReason: "Paused by user.",
+          lastProviderStatus,
+        });
+        return {
+          documentId: doc.id,
+          jobId,
+          status: "PARTIAL_FAILURE",
+          deduplicated: false,
+          segmentCount: segments.length,
+          completedSegments: completedSoFar,
+          failedSegments: failedSoFar,
+          failedSegmentIds: [],
+          reusedSegments,
+          firstFailureReason: "Paused by user.",
+          quotaWaitUntil: null,
+          totalTokensIn,
+          totalTokensOut,
+          totalModelCalls,
+          totalRetries,
+          durationMs: Date.now() - startedAt,
+          consolidated: null,
+        };
+      }
 
       const completedSegments = segmentResults.filter(
         (s) => s && s.status === "COMPLETED"

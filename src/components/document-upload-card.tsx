@@ -48,6 +48,7 @@ export interface AnalysisProgressView {
 
 export interface DocumentUploadCardProps {
   isProcessing: boolean;
+  isUploading?: boolean;
   currentStage: ProcessingStageKey | null;
   analysisProgress?: AnalysisProgressView | null;
   qaStatus?: string | null;
@@ -89,6 +90,7 @@ export function validateSelectedUploadFile(file: File): string | null {
 
 export function DocumentUploadCard({
   isProcessing,
+  isUploading = false,
   currentStage,
   analysisProgress,
   qaStatus,
@@ -111,7 +113,7 @@ export function DocumentUploadCard({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleFile = (file: File | undefined) => {
-    if (!file) return;
+    if (!file || isUploading) return;
     setSelectedFileMeta({ name: file.name, size: file.size });
     const err = validateSelectedUploadFile(file);
     if (err) {
@@ -120,6 +122,9 @@ export function DocumentUploadCard({
     }
     setValidationError(null);
     onFileSelected(file);
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
   };
 
   const activeStageIndex = currentStage
@@ -149,25 +154,25 @@ export function DocumentUploadCard({
 
       <div
         role="button"
-        tabIndex={isProcessing ? -1 : 0}
+        tabIndex={isUploading ? -1 : 0}
         aria-label="Upload PDF document by clicking or dragging and dropping"
-        aria-disabled={isProcessing}
-        onClick={() => !isProcessing && inputRef.current?.click()}
+        aria-disabled={isUploading}
+        onClick={() => !isUploading && inputRef.current?.click()}
         onKeyDown={(e) => {
-          if (!isProcessing && (e.key === "Enter" || e.key === " ")) {
+          if (!isUploading && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
             inputRef.current?.click();
           }
         }}
         onDragOver={(e) => {
           e.preventDefault();
-          if (!isProcessing) setIsDragging(true);
+          if (!isUploading) setIsDragging(true);
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={(e) => {
           e.preventDefault();
           setIsDragging(false);
-          if (isProcessing) return;
+          if (isUploading) return;
           handleFile(e.dataTransfer.files?.[0]);
         }}
         className={cn(
@@ -175,10 +180,10 @@ export function DocumentUploadCard({
           isDragging
             ? "border-sky-400 bg-sky-500/10"
             : "border-slate-300/60 dark:border-slate-600/60 hover:border-sky-400/70",
-          isProcessing && "opacity-70 cursor-not-allowed"
+          isUploading && "opacity-70 cursor-not-allowed"
         )}
       >
-        {isProcessing ? (
+        {isUploading ? (
           <Loader2
             className="w-8 h-8 mb-3 text-sky-500 animate-spin"
             aria-hidden="true"
@@ -190,9 +195,8 @@ export function DocumentUploadCard({
           />
         )}
         <p className="text-sm font-medium">
-          {isProcessing
-            ? PROCESSING_STAGES[Math.max(0, activeStageIndex)]?.label ??
-              "Processing judgment..."
+          {isUploading
+            ? "Uploading court judgment..."
             : "Click to browse or drag and drop your PDF here"}
         </p>
         <p className="text-xs text-muted-foreground mt-1">
@@ -237,14 +241,14 @@ export function DocumentUploadCard({
 
         <Button
           type="button"
-          disabled={isProcessing}
+          disabled={isUploading}
           onClick={() => inputRef.current?.click()}
           className="w-full sm:w-auto"
         >
-          {isProcessing ? (
+          {isUploading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
-              Processing...
+              Uploading...
             </>
           ) : (
             <>

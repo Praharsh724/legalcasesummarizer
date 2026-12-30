@@ -42,10 +42,12 @@ export interface UploadedDocumentItem {
 interface DocumentListProps {
   documents: UploadedDocumentItem[];
   isLoading: boolean;
+  isRefreshing?: boolean;
   error: string | null;
   onSelectDocument: (doc: UploadedDocumentItem) => void;
   onStopDocument?: (doc: UploadedDocumentItem) => void;
   onResumeDocument?: (doc: UploadedDocumentItem) => void;
+  onRemoveDocument?: (doc: UploadedDocumentItem) => void;
   onRetry?: () => void;
 }
 
@@ -75,14 +77,25 @@ function getStatusMeta(doc: UploadedDocumentItem): {
         filacLabel: card.filacLabel,
         qaLabel: card.qaLabel,
       };
-    case "info":
+    case "info": {
+      const isActivelyRunning =
+        card.documentLabel === "Processing" ||
+        card.documentLabel === "Finalizing" ||
+        card.documentLabel === "Pausing..." ||
+        card.documentLabel === "Resuming" ||
+        doc.processingStatus === "PROCESSING";
       return {
         label: card.documentLabel,
         tone: "info",
-        icon: <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />,
+        icon: isActivelyRunning ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+        ) : (
+          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+        ),
         filacLabel: card.filacLabel,
         qaLabel: card.qaLabel,
       };
+    }
     case "danger":
       return {
         label: card.documentLabel,
@@ -105,10 +118,12 @@ function getStatusMeta(doc: UploadedDocumentItem): {
 export function DocumentList({
   documents,
   isLoading,
+  isRefreshing = false,
   error,
   onSelectDocument,
   onStopDocument,
   onResumeDocument,
+  onRemoveDocument,
   onRetry,
 }: DocumentListProps) {
   return (
@@ -117,17 +132,39 @@ export function DocumentList({
         <h3 id="documents-heading" className="text-xl font-semibold">
           Uploaded Judgments
         </h3>
-        <span className="text-xs text-muted-foreground">
-          {documents.length} document{documents.length === 1 ? "" : "s"}
-        </span>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          {isRefreshing && (
+            <span className="inline-flex items-center gap-1">
+              <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+              Refreshing...
+            </span>
+          )}
+          <span>
+            {documents.length} document{documents.length === 1 ? "" : "s"}
+          </span>
+        </div>
       </div>
 
-      {isLoading ? (
+      {error && documents.length > 0 && (
+        <GlassCard role="alert" className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-amber-500/30">
+          <span className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </span>
+          {onRetry && (
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </GlassCard>
+      )}
+
+      {isLoading && documents.length === 0 ? (
         <GlassCard className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
           <span>Loading uploaded judgments...</span>
         </GlassCard>
-      ) : error ? (
+      ) : error && documents.length === 0 ? (
         <GlassCard role="alert" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-sm text-rose-700 dark:text-rose-200">
             <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -189,29 +226,46 @@ export function DocumentList({
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    {doc.processingStatus === "PAUSING" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled
+                      >
+                        Pausing...
+                      </Button>
+                    )}
                     {(doc.processingStatus === "PROCESSING" ||
+                      doc.processingStatus === "RESUMING" ||
                       doc.processingStatus === "QUEUED" ||
-                      doc.filacStatus === "PROCESSING") &&
+                      (doc.filacStatus === "PROCESSING" &&
+                        doc.processingStatus !== "PAUSED" &&
+                        doc.processingStatus !== "PAUSING")) &&
                       onStopDocument && (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-200"
+                          className="border-amber-500/40 text-amber-800 hover:bg-amber-500/10 dark:text-amber-200"
                           onClick={() => onStopDocument(doc)}
                         >
-                          Stop
+                          Pause
                         </Button>
                       )}
                     {onResumeDocument &&
                       doc.processingStatus !== "PROCESSING" &&
+                      doc.processingStatus !== "RESUMING" &&
                       doc.processingStatus !== "QUEUED" &&
+                      doc.processingStatus !== "PAUSING" &&
+                      doc.processingStatus !== "UPLOADED" &&
                       doc.filacStatus !== "PROCESSING" &&
                       doc.filacStatus !== "FINALIZING" &&
                       !doc.errorMessage?.startsWith("OCR_REQUIRED") &&
                       doc.processingStatus !== "OCR_REQUIRED" &&
                       (doc.filacStatus !== "COMPLETED" ||
-                        doc.qaStatus === "FAILED") && (
+                        doc.qaStatus === "FAILED") &&
+                      !doc.id.startsWith("optimistic-") && (
                         <Button
                           type="button"
                           variant="outline"
@@ -219,17 +273,31 @@ export function DocumentList({
                           className="border-sky-500/40 text-sky-700 hover:bg-sky-500/10 dark:text-sky-200"
                           onClick={() => onResumeDocument(doc)}
                         >
-                          Resume
+                          {doc.processingStatus === "FAILED" ? "Retry" : "Resume"}
                         </Button>
                       )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onSelectDocument(doc)}
-                    >
-                      Open Workspace
-                    </Button>
+                    {doc.id.startsWith("optimistic-") &&
+                      doc.processingStatus === "FAILED" &&
+                      onRemoveDocument && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onRemoveDocument(doc)}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    {!doc.id.startsWith("optimistic-") && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onSelectDocument(doc)}
+                      >
+                        {doc.filacStatus === "COMPLETED" ? "View Summary" : "Open Workspace"}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </GlassCard>

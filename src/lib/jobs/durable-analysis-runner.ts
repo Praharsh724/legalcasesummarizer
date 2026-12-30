@@ -261,6 +261,48 @@ export async function enqueueDocumentAnalysis(params: {
 
   clearScheduledResumeTimer(doc.id);
 
+  // Clear any prior PAUSED / PAUSING state so worker can resume cleanly
+  const resumeChunks = await params.deps.chunkRepository.listByDocumentForUser(
+    doc.id,
+    params.userId,
+    1
+  );
+  const resumeAnchor = resumeChunks[0];
+  if (resumeAnchor) {
+    const resumeMeta = toRecord(resumeAnchor.metadata);
+    const prevJobState = toRecord(resumeMeta.phase33JobState);
+    if (
+      prevJobState.pauseRequested === true ||
+      prevJobState.status === "PAUSED" ||
+      prevJobState.status === "PAUSING"
+    ) {
+      const nextJobState = {
+        ...prevJobState,
+        status: "RESUMING",
+        pauseRequested: false,
+        quotaWaitReason: null,
+        updatedAt: new Date().toISOString(),
+      };
+      if (params.deps.chunkRepository.mergeChunkMetadataKeyForUser) {
+        await params.deps.chunkRepository.mergeChunkMetadataKeyForUser({
+          chunkId: resumeAnchor.id,
+          userId: params.userId,
+          key: "phase33JobState",
+          value: nextJobState,
+        });
+      } else if (params.deps.chunkRepository.updateChunkMetadataForUser) {
+        await params.deps.chunkRepository.updateChunkMetadataForUser({
+          chunkId: resumeAnchor.id,
+          userId: params.userId,
+          metadata: {
+            ...resumeMeta,
+            phase33JobState: nextJobState,
+          },
+        });
+      }
+    }
+  }
+
   // Restore any persisted quota cooldown before launching worker
   if (existingProgress?.quotaWaitUntil) {
     const waitUntilMs = Date.parse(existingProgress.quotaWaitUntil);
@@ -364,6 +406,7 @@ export async function recoverInterruptedAnalysisJobs(params: {
   for (const job of interrupted) {
     if (!job.documentId) continue;
     if (job.status !== "PROCESSING" && job.status !== "QUEUED") continue;
+    if (job.errorMessage === "PAUSED_BY_USER") continue;
 
     const chunks = await params.deps.chunkRepository.listByDocumentForUser(
       job.documentId,
@@ -371,7 +414,17 @@ export async function recoverInterruptedAnalysisJobs(params: {
       1
     );
     const meta0 = chunks[0] ? toRecord(chunks[0].metadata) : {};
-    const jobState = meta0.phase33JobState as DurableJobProgressState | undefined;
+    const jobState = meta0.phase33JobState as
+      | (DurableJobProgressState & { pauseRequested?: boolean })
+      | undefined;
+
+    if (
+      jobState?.pauseRequested === true ||
+      jobState?.status === "PAUSED" ||
+      jobState?.status === "PAUSING"
+    ) {
+      continue;
+    }
 
     if (jobState?.quotaWaitUntil) {
       const waitUntilMs = Date.parse(jobState.quotaWaitUntil);
@@ -467,9 +520,43 @@ export async function cancelDocumentAnalysis(params: {
   }
 
   clearScheduledResumeTimer(doc.id);
-  const controller = getAbortMap().get(doc.id);
-  if (controller) {
-    controller.abort();
+  const hasLocalActiveWorker = getActiveJobsMap().has(doc.id);
+
+  const chunks = await params.deps.chunkRepository.listByDocumentForUser(
+    doc.id,
+    params.userId,
+    1
+  );
+  const anchor0 = chunks[0];
+  const nextControlStatus = hasLocalActiveWorker ? "PAUSING" : "PAUSED";
+  if (anchor0) {
+    const meta0 = toRecord(anchor0.metadata);
+    const prevState = toRecord(meta0.phase33JobState);
+    const nextState = {
+      ...prevState,
+      status: nextControlStatus,
+      pauseRequested: true,
+      quotaWaitUntil: null,
+      quotaWaitReason: "Paused by user.",
+      updatedAt: new Date().toISOString(),
+    };
+    if (params.deps.chunkRepository.mergeChunkMetadataKeyForUser) {
+      await params.deps.chunkRepository.mergeChunkMetadataKeyForUser({
+        chunkId: anchor0.id,
+        userId: params.userId,
+        key: "phase33JobState",
+        value: nextState,
+      });
+    } else if (params.deps.chunkRepository.updateChunkMetadataForUser) {
+      await params.deps.chunkRepository.updateChunkMetadataForUser({
+        chunkId: anchor0.id,
+        userId: params.userId,
+        metadata: {
+          ...meta0,
+          phase33JobState: nextState,
+        },
+      });
+    }
   }
 
   const latestJob = await params.deps.jobRepository.findLatestByDocumentForUser(
@@ -478,58 +565,22 @@ export async function cancelDocumentAnalysis(params: {
   );
   if (
     latestJob &&
-    (latestJob.status === "PROCESSING" || latestJob.status === "QUEUED")
+    (latestJob.status === "PROCESSING" || latestJob.status === "QUEUED") &&
+    !hasLocalActiveWorker
   ) {
     await params.deps.jobRepository.updateStatusForUser({
       id: latestJob.id,
       userId: params.userId,
-      status: "FAILED",
-      errorMessage: "Stopped by user.",
-      completedAt: new Date(),
+      status: "QUEUED",
+      errorMessage: "PAUSED_BY_USER",
+      completedAt: null,
     });
-  }
-
-  const chunks = await params.deps.chunkRepository.listByDocumentForUser(
-    doc.id,
-    params.userId,
-    1
-  );
-  const anchor0 = chunks[0];
-  if (anchor0) {
-    const meta0 = toRecord(anchor0.metadata);
-    const prevState = toRecord(meta0.phase33JobState);
-    if (Object.keys(prevState).length > 0) {
-      const nextState = {
-        ...prevState,
-        status: "FAILED",
-        quotaWaitUntil: null,
-        quotaWaitReason: "Stopped by user.",
-        updatedAt: new Date().toISOString(),
-      };
-      if (params.deps.chunkRepository.mergeChunkMetadataKeyForUser) {
-        await params.deps.chunkRepository.mergeChunkMetadataKeyForUser({
-          chunkId: anchor0.id,
-          userId: params.userId,
-          key: "phase33JobState",
-          value: nextState,
-        });
-      } else if (params.deps.chunkRepository.updateChunkMetadataForUser) {
-        await params.deps.chunkRepository.updateChunkMetadataForUser({
-          chunkId: anchor0.id,
-          userId: params.userId,
-          metadata: {
-            ...meta0,
-            phase33JobState: nextState,
-          },
-        });
-      }
-    }
   }
 
   return {
     stopped: true,
     documentId: doc.id,
     jobId: latestJob?.id ?? null,
-    status: "FAILED",
+    status: nextControlStatus,
   };
 }
