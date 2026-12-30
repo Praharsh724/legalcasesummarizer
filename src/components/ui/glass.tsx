@@ -19,14 +19,14 @@ export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const TONE_CLASSES: Record<StatusTone, string> = {
   neutral:
-    "bg-slate-500/15 text-slate-700 dark:text-slate-200 border-slate-400/30",
-  info: "bg-sky-500/15 text-sky-800 dark:text-sky-200 border-sky-400/40",
+    "bg-[#E5E7E2]/60 text-[#111B32] dark:bg-white/10 dark:text-[#F8F8F4] border-[#E5E7E2] dark:border-white/15",
+  info: "bg-[#087C72]/12 text-[#075B55] dark:bg-[#087C72]/25 dark:text-[#86E2D9] border-[#087C72]/35",
   success:
-    "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-400/40",
+    "bg-emerald-700/12 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200 border-emerald-700/30 dark:border-emerald-400/35",
   warning:
-    "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-400/40",
+    "bg-[#F36B52]/12 text-[#B83B24] dark:bg-[#F36B52]/20 dark:text-[#FCA596] border-[#F36B52]/35",
   danger:
-    "bg-rose-500/15 text-rose-800 dark:text-rose-200 border-rose-400/40",
+    "bg-rose-700/12 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200 border-rose-700/30 dark:border-rose-400/35",
 };
 
 export function GlassStatusBadge({

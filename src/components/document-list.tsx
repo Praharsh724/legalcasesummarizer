@@ -1,6 +1,6 @@
 'use client';
 
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -16,9 +16,11 @@ import {
   GlassStatusBadge,
   type StatusTone,
 } from "@/components/ui/glass";
+import { JellyRadio } from "@/components/ui/jelly-radio";
 import {
   deriveDocumentCardStatus,
 } from "@/lib/ui/processing-presentation";
+import { cn } from "@/lib/utils";
 
 export interface UploadedDocumentItem {
   id: string;
@@ -126,13 +128,15 @@ export function DocumentList({
   onRemoveDocument,
   onRetry,
 }: DocumentListProps) {
+  const [viewMode, setViewMode] = useState<"Grid" | "List">("Grid");
+
   return (
     <section id="documents-section" aria-labelledby="documents-heading" className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id="documents-heading" className="text-xl font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="documents-heading" className="font-serif text-2xl font-medium">
           Uploaded Judgments
         </h3>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
           {isRefreshing && (
             <span className="inline-flex items-center gap-1">
               <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
@@ -142,6 +146,21 @@ export function DocumentList({
           <span>
             {documents.length} document{documents.length === 1 ? "" : "s"}
           </span>
+          {documents.length > 0 && (
+            <JellyRadio
+              items={["Grid", "List"]}
+              value={viewMode}
+              onChange={(val) => setViewMode(val === "List" ? "List" : "Grid")}
+              chipColor="#087C72"
+              activeColor="#FFFFFF"
+              textColor="#FFFFFF"
+              activeTextColor="#111B32"
+              size="sm"
+              gap={4}
+              radius={12}
+              ariaLabel="Document layout view"
+            />
+          )}
         </div>
       </div>
 
@@ -185,7 +204,12 @@ export function DocumentList({
           </p>
         </GlassCard>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div
+          className={cn(
+            "grid gap-4",
+            viewMode === "Grid" ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
+          )}
+        >
           {documents.map((doc) => {
             const meta = getStatusMeta(doc);
             return (

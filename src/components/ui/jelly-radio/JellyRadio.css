@@ -1,0 +1,108 @@
+.jelly-radio-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 4px 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.jelly-radio-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.jelly-radio {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jr-gap, 8px);
+  padding: 5px;
+  border-radius: calc(var(--jr-radius, 18px) + 5px);
+  background: var(--jr-chip-bg, #087c72);
+  box-shadow:
+    0 6px 20px rgba(17, 27, 50, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  isolation: isolate;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.jelly-radio--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.jelly-radio__pill {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  border-radius: var(--jr-radius, 18px);
+  background: var(--jr-active-bg, #ffffff);
+  box-shadow:
+    0 4px 14px rgba(17, 27, 50, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: center center;
+}
+
+.jelly-radio__chip {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--jr-text, #ffffff);
+  border-radius: var(--jr-radius, 18px);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease, opacity 180ms ease;
+}
+
+.jelly-radio--sm .jelly-radio__chip {
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.jelly-radio--md .jelly-radio__chip {
+  padding: 8px 16px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.jelly-radio--lg .jelly-radio__chip {
+  padding: 10px 20px;
+  font-size: 0.875rem;
+  line-height: 1.35rem;
+}
+
+.jelly-radio__chip--active {
+  color: var(--jr-active-text, #111b32);
+  font-weight: 600;
+}
+
+.jelly-radio__chip--disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.jelly-radio__chip:focus-visible {
+  outline: 2px solid #f36b52;
+  outline-offset: 2px;
+}
+
+.jelly-radio__label {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-radio__chip {
+    transition: none;
+  }
+}

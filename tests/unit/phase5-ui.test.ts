@@ -135,7 +135,7 @@ describe("Phase 5 – Glassmorphism UI & Component Verification", () => {
 
     expect(html).toContain("LegalAssist");
     expect(html).toContain("counsel@example.com");
-    expect(html).toContain('role="tablist"');
+    expect(html).toContain('role="radiogroup"');
     expect(html).toContain("Facts");
     expect(html).toContain("Issues");
     expect(html).toContain("Law");

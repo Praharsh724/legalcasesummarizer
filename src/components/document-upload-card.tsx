@@ -137,9 +137,11 @@ export function DocumentUploadCard({
     <GlassCard id="upload-section" className="p-5 sm:p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold">Upload Court Judgment</h3>
+          <h3 className="font-serif text-xl font-medium">
+            Bring your legal documents into focus.
+          </h3>
           <p className="text-sm text-muted-foreground">
-            Upload a PDF judgment (up to 10 MB) for FILAC summarization and Hybrid RAG Q&amp;A.
+            Upload a court judgment to generate structured FILAC analysis and evidence-grounded legal insights.
           </p>
         </div>
         {selectedFileMeta && (

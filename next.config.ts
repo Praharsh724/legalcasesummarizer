@@ -3,6 +3,7 @@ import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  turbopack: {},
   serverExternalPackages: [
     'pdf2json',
     'mammoth',

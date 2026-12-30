@@ -819,13 +819,69 @@ export function Dashboard() {
         }
       >
         <div className="space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Counsel Workspace
+          </p>
+          <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight">
             {user ? `Welcome, ${user.email}` : "Legal Case Summarizer"}
           </h1>
           <p className="text-sm text-muted-foreground">
             Evidence-grounded FILAC summarization and Hybrid RAG question answering for court judgments.
           </p>
         </div>
+
+        {user && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="glass-card p-4 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Total Judgments
+              </p>
+              <p className="font-serif text-2xl font-medium">
+                {uploadedDocuments.length}
+              </p>
+            </div>
+            <div className="glass-card p-4 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Completed FILAC
+              </p>
+              <p className="font-serif text-2xl font-medium">
+                {
+                  uploadedDocuments.filter(
+                    (d) => d.filacStatus === "COMPLETED" || d.hasSummary
+                  ).length
+                }
+              </p>
+            </div>
+            <div className="glass-card p-4 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Active Processing
+              </p>
+              <p className="font-serif text-2xl font-medium">
+                {
+                  uploadedDocuments.filter(
+                    (d) =>
+                      d.processingStatus === "PROCESSING" ||
+                      d.processingStatus === "RESUMING" ||
+                      d.processingStatus === "QUEUED" ||
+                      d.processingStatus === "PAUSING"
+                  ).length
+                }
+              </p>
+            </div>
+            <div className="glass-card p-4 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Q&amp;A Ready
+              </p>
+              <p className="font-serif text-2xl font-medium">
+                {
+                  uploadedDocuments.filter(
+                    (d) => d.qaStatus === "READY" || d.isIndexedForQa
+                  ).length
+                }
+              </p>
+            </div>
+          </div>
+        )}
 
         {user && (
           <div className="relative">

@@ -10,11 +10,24 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['"PT Sans"', 'sans-serif'],
-        headline: ['"PT Sans"', 'sans-serif'],
+        sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Playfair Display', 'Georgia', 'serif'],
+        body: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
+        headline: ['var(--font-serif)', 'Playfair Display', 'Georgia', 'serif'],
         code: ['monospace'],
       },
       colors: {
+        'brand-teal': '#087C72',
+        'deep-teal': '#075B55',
+        coral: '#F36B52',
+        navy: '#111B32',
+        ivory: '#F8F8F4',
+        'warm-white': '#FFFFFF',
+        charcoal: '#111B32',
+        'deep-black': '#0B1221',
+        champagne: '#F36B52',
+        'editorial-slate': '#6B7280',
+        'editorial-border': '#E5E7E2',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

@@ -1,24 +1,29 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AuthEditorialShell } from '@/components/auth-editorial-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const router = useRouter();
   const { toast } = useToast();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setErrorMessage(null);
 
     try {
       const supabase = createSupabaseBrowserClient();
@@ -36,6 +41,7 @@ export default function LoginPage() {
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'An unexpected error occurred.';
+      setErrorMessage(message);
       toast({
         title: 'Login Failed',
         description: message,
@@ -47,51 +53,111 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen p-4">
-      <div className="glass-card w-full max-w-md p-8 space-y-6">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold">Login</h1>
-          <p className="text-muted-foreground">Access your LegalAssist dashboard</p>
+    <AuthEditorialShell>
+      <div className="space-y-6">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#686B70]">
+            Counsel Sign In
+          </p>
+          <h2 className="font-serif text-3xl font-medium text-[#111111]">
+            Welcome back
+          </h2>
+          <p className="text-sm text-[#686B70]">
+            Sign in to access your uploaded judgments, FILAC briefs, and case Q&amp;A.
+          </p>
         </div>
-        <form onSubmit={handleLogin} className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-700/25 bg-rose-700/10 px-3.5 py-2.5 text-xs text-rose-900"
+          >
+            {errorMessage}
+          </div>
+        )}
+
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-xs font-medium text-[#111111]">
+              Email Address
+            </Label>
             <Input
               id="email"
               type="email"
-              placeholder="m@example.com"
-              className="glass-input"
+              placeholder="counsel@firm.com"
+              className="bg-[#F6F5EF] border-[#E4E2DB] text-[#111111] focus-visible:ring-[#C5AD83]"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={isLoading}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              className="glass-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              disabled={isLoading}
-            />
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password" className="text-xs font-medium text-[#111111]">
+                Password
+              </Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs text-[#5C4B2C] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                className="bg-[#F6F5EF] border-[#E4E2DB] text-[#111111] pr-10 focus-visible:ring-[#C5AD83]"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#686B70] hover:text-[#111111]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Logging in...' : 'Login'}
+
+          <Button
+            type="submit"
+            className="w-full h-11 bg-[#111111] text-[#F6F5EF] hover:bg-[#1C1C1C]"
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                Signing in...
+              </>
+            ) : (
+              'Sign In'
+            )}
           </Button>
         </form>
-        <div className="text-center">
-          <p className="text-sm text-muted-foreground">
-            Don&apos;t have an account?{' '}
-            <Link href="/signup" className="font-medium text-primary hover:underline">
-              Sign up
+
+        <div className="pt-4 border-t border-[#E4E2DB] text-center">
+          <p className="text-xs text-[#686B70]">
+            New to LegalAssist?{' '}
+            <Link
+              href="/signup"
+              className="font-medium text-[#111111] underline underline-offset-4 hover:text-[#5C4B2C]"
+            >
+              Create an account
             </Link>
           </p>
         </div>
       </div>
-    </div>
+    </AuthEditorialShell>
   );
 }

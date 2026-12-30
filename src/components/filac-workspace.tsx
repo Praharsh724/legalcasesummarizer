@@ -22,6 +22,7 @@ import {
   type StatusTone,
 } from "@/components/ui/glass";
 import { Input } from "@/components/ui/input";
+import { JellyRadio } from "@/components/ui/jelly-radio";
 import type {
   FilacSection,
   FilacSummaryPayload,
@@ -32,7 +33,6 @@ import {
   formatFilacStatusLabel,
   formatQaStatusLabel,
 } from "@/lib/ui/processing-presentation";
-import { cn } from "@/lib/utils";
 
 export interface ActiveSummaryView {
   id: string;
@@ -348,7 +348,7 @@ export function FilacWorkspace({
         <div className="flex items-start justify-between gap-3 p-4 sm:p-6 border-b border-border/60">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="filac-workspace-title" className="text-lg sm:text-xl font-semibold">
+              <h2 id="filac-workspace-title" className="font-serif text-xl sm:text-2xl font-medium">
                 {filacPayload?.caseMetadata.caseTitle || "FILAC Case Workspace"}
               </h2>
               {summary.historicalMappedFromIrac && (
@@ -401,29 +401,21 @@ export function FilacWorkspace({
           </div>
         </div>
 
-        {/* Accessible FILAC Section Tabs */}
-        <div
-          role="tablist"
-          aria-label="FILAC summary sections"
-          className="flex items-center gap-1.5 px-4 sm:px-6 py-2.5 border-b border-border/50 overflow-x-auto"
-        >
-          {SECTION_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              role="tab"
-              type="button"
-              aria-selected={activeTab === tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeTab === tab.key
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-primary/10 text-foreground/80"
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Accessible FILAC Section Selector (JellyRadio) */}
+        <div className="px-4 sm:px-6 py-2.5 border-b border-border/50">
+          <JellyRadio
+            items={SECTION_TABS.map((t) => ({ label: t.label, value: t.key }))}
+            value={activeTab}
+            onChange={(val) => setActiveTab(val as SectionTabKey)}
+            chipColor="#087C72"
+            activeColor="#FFFFFF"
+            textColor="#FFFFFF"
+            activeTextColor="#111B32"
+            size="sm"
+            gap={6}
+            radius={14}
+            ariaLabel="FILAC summary sections"
+          />
         </div>
 
         {/* Scrollable Content */}
@@ -612,6 +604,26 @@ export function FilacWorkspace({
                     : "Waiting to start: document indexing for Case-Based Q&A is pending."
                 : "Ask a question grounded in this judgment’s FILAC findings and original page/paragraph evidence."}
             </p>
+
+            {(workspaceQaStatus === null || workspaceQaStatus === "READY") && (
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "What are the material facts and dates?",
+                  "What legal issues did the court frame?",
+                  "What was the final holding and relief?",
+                ].map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => setRagQuestion(prompt)}
+                    disabled={isAskingRag}
+                    className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground hover:border-[#C5AD83] transition-colors"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <form onSubmit={handleAskQuestion} className="flex flex-col sm:flex-row gap-2">
               <Input

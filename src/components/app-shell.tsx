@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ChevronLeft,
+  ChevronRight,
   FileText,
   LayoutGrid,
   LogIn,
@@ -10,12 +12,12 @@ import {
   Menu,
   MessageSquareText,
   Moon,
-  Scale,
   Sun,
   Upload,
   UserPlus,
   X,
 } from "lucide-react";
+import { LegalAssistLogo } from "@/components/brand/legalassist-logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +43,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -125,17 +128,11 @@ export function AppShell({
             {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </Button>
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 border border-sky-400/30 text-primary shrink-0">
-              <Scale className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <span className="text-lg font-semibold tracking-tight block truncate">
-                LegalAssist
-              </span>
-              <span className="text-[11px] text-muted-foreground hidden sm:block">
-                FILAC &amp; Hybrid RAG Legal Intelligence
-              </span>
-            </div>
+            <LegalAssistLogo
+              variant={sidebarCollapsed ? "symbol" : "full"}
+              height={sidebarCollapsed ? 32 : 34}
+            />
+            <span className="sr-only">LegalAssist</span>
           </Link>
         </div>
 
@@ -195,25 +192,48 @@ export function AppShell({
         {/* Desktop Sidebar */}
         <aside
           aria-label="Workspace navigation"
-          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 glass-sidebar p-4 gap-2"
+          className={cn(
+            "hidden lg:flex lg:flex-col shrink-0 glass-sidebar p-3 gap-1.5 transition-all duration-200",
+            sidebarCollapsed ? "lg:w-16" : "lg:w-64"
+          )}
         >
-          <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Case Workflow
-          </p>
+          <div className="flex items-center justify-between px-2 py-1">
+            {!sidebarCollapsed && (
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Case Workflow
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 ml-auto"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setSidebarCollapsed((v) => !v)}
+            >
+              {sidebarCollapsed ? (
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
+              title={sidebarCollapsed ? item.label : undefined}
               onClick={() => handleNavClick(item)}
               className={cn(
                 "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                sidebarCollapsed && "justify-center px-2",
                 activeSection === item.id
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-foreground/80 hover:bg-primary/10 hover:text-foreground"
               )}
             >
               {item.icon}
-              <span>{item.label}</span>
+              {!sidebarCollapsed && <span>{item.label}</span>}
             </button>
           ))}
         </aside>
