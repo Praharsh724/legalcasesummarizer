@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LegalAssist — AI-Powered Legal Document Intelligence</title>
+  <meta
+    name="description"
+    content="An intelligent legal research and document analysis platform that transforms lengthy case documents into structured FILAC insights using AI and retrieval-augmented generation."
+  />
+  <meta property="og:title" content="LegalAssist — AI-Powered Legal Document Intelligence" />
+  <meta
+    property="og:description"
+    content="Transform lengthy legal judgments into structured FILAC insights and evidence-grounded Q&A."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://legalcasesummarizer.onrender.com" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="glass-nav">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="LegalAssist Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" width="32" height="32">
+            <rect width="64" height="64" rx="16" fill="#075B55" />
+            <path
+              d="M21 16V46H43"
+              stroke="#FFFFFF"
+              stroke-width="6.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="43" cy="21" r="6" fill="#F36B52" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">LegalAssist</span>
+          <span class="brand-tagline">AI Legal Assistant</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#capabilities">Capabilities</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#stack">Technology</a>
+        <a
+          href="https://github.com/Praharsh724/legalcasesummarizer"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub
+        </a>
+      </nav>
+
+      <a
+        href="https://legalcasesummarizer.onrender.com"
+        class="btn btn-primary btn-sm"
+        id="nav-launch-btn"
+      >
+        Launch Live Demo
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero + Live Cold-Start Wake Panel -->
+    <section class="hero container">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">LEGALASSIST &bull; AI-POWERED LEGAL DOCUMENT INTELLIGENCE</p>
+          <h1>Understand complex legal documents. <em>Faster.</em></h1>
+          <p class="lead">
+            An intelligent legal research and document analysis platform that transforms
+            lengthy case documents into structured insights using AI and
+            retrieval-augmented generation.
+          </p>
+          <div class="hero-actions">
+            <a
+              href="https://legalcasesummarizer.onrender.com"
+              class="btn btn-primary"
+              id="hero-launch-btn"
+            >
+              Launch Live Demo
+            </a>
+            <a href="#architecture" class="btn btn-secondary">
+              Explore Architecture
+            </a>
+          </div>
+        </div>
+
+        <aside class="glass-card wake-card" aria-live="polite" aria-atomic="true">
+          <div class="wake-header">
+            <span class="wake-badge" id="wake-badge">
+              <span class="status-dot" id="wake-dot" aria-hidden="true"></span>
+              <span id="wake-state-label">INITIALIZING</span>
+            </span>
+            <span class="wake-meta" id="wake-timer">0s</span>
+          </div>
+
+          <h2 class="wake-title" id="wake-title">Preparing LegalAssist...</h2>
+          <p class="wake-message" id="wake-message">
+            Checking application availability...
+          </p>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="10" id="wake-progressbar">
+            <div class="progress-fill" id="wake-progress-fill" style="width: 12%"></div>
+          </div>
+
+          <div class="wake-details">
+            <span id="wake-attempt-info">Connecting to Render service...</span>
+          </div>
+
+          <div class="wake-actions" id="wake-actions">
+            <button type="button" class="btn btn-primary btn-sm hidden" id="wake-retry-btn">
+              Try Again
+            </button>
+            <a
+              href="https://legalcasesummarizer.onrender.com"
+              class="btn btn-secondary btn-sm"
+              id="wake-direct-link"
+            >
+              Open Application Directly
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Capabilities -->
+    <section id="capabilities" class="section container">
+      <div class="section-head">
+        <p class="eyebrow">PLATFORM CAPABILITIES</p>
+        <h2>Engineered for structured legal reasoning</h2>
+      </div>
+      <div class="cards-grid">
+        <article class="glass-card feature-card">
+          <span class="step-num">01</span>
+          <h3>AI-Powered Legal Summarization</h3>
+          <p>
+            Distills lengthy court judgments into concise, structured briefs without
+            losing procedural posture or material holdings.
+          </p>
+        </article>
+        <article class="glass-card feature-card">
+          <span class="step-num">02</span>
+          <h3>Structured FILAC Analysis</h3>
+          <p>
+            Organizes legal findings into Facts, Issues, Applicable Law, Analysis
+            (Application), and Conclusion with claim attribution.
+          </p>
+        </article>
+        <article class="glass-card feature-card">
+          <span class="step-num">03</span>
+          <h3>Document Ingestion &amp; Extraction</h3>
+          <p>
+            Extracts PDF text with page and paragraph provenance, chunking content
+            deterministically for downstream retrieval and analysis.
+          </p>
+        </article>
+        <article class="glass-card feature-card">
+          <span class="step-num">04</span>
+          <h3>Semantic Vector Search</h3>
+          <p>
+            Generates 768-dimensional vector embeddings stored in PostgreSQL with
+            pgvector HNSW indexing for fast similarity retrieval.
+          </p>
+        </article>
+        <article class="glass-card feature-card">
+          <span class="step-num">05</span>
+          <h3>Retrieval-Augmented Q&amp;A</h3>
+          <p>
+            Answers case-specific legal questions grounded in both synthesized FILAC
+            knowledge and verbatim original document evidence.
+          </p>
+        </article>
+        <article class="glass-card feature-card">
+          <span class="step-num">06</span>
+          <h3>Persistent Storage &amp; Recovery</h3>
+          <p>
+            Persists documents, checkpoints, embeddings, and summaries in PostgreSQL
+            with user-scoped ownership and cooperative pause/resume.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Architecture Pipeline -->
+    <section id="architecture" class="section section-tinted">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">END-TO-END PIPELINE</p>
+          <h2>From raw court PDF to verified legal intelligence</h2>
+        </div>
+
+        <div class="pipeline" role="list" aria-label="Document processing pipeline">
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">1</span>
+            <strong>Document Upload</strong>
+            <span>PDF validation &amp; storage</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">2</span>
+            <strong>Text Extraction</strong>
+            <span>Page &amp; paragraph parsing</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">3</span>
+            <strong>Document Chunking</strong>
+            <span>Provenance-preserving chunks</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">4</span>
+            <strong>Embedding Generation</strong>
+            <span>768-d local vector model</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">5</span>
+            <strong>Vector Storage</strong>
+            <span>PostgreSQL + pgvector</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">6</span>
+            <strong>Semantic Retrieval</strong>
+            <span>Hybrid RAG search</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node" role="listitem">
+            <span class="pipe-idx">7</span>
+            <strong>AI Analysis</strong>
+            <span>Checkpointed segment synthesis</span>
+          </div>
+          <span class="pipe-arrow" aria-hidden="true">&rarr;</span>
+          <div class="glass-card pipe-node pipe-node-accent" role="listitem">
+            <span class="pipe-idx">8</span>
+            <strong>Structured Summary</strong>
+            <span>Validated FILAC &amp; Q&amp;A</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified Technology Stack -->
+    <section id="stack" class="section container">
+      <div class="section-head">
+        <p class="eyebrow">TECHNOLOGY STACK</p>
+        <h2>Built on modern, production-tested foundations</h2>
+      </div>
+      <ul class="tech-list" aria-label="Verified technologies">
+        <li class="tech-pill">Next.js 15</li>
+        <li class="tech-pill">React 18</li>
+        <li class="tech-pill">TypeScript</li>
+        <li class="tech-pill">PostgreSQL</li>
+        <li class="tech-pill">pgvector</li>
+        <li class="tech-pill">Prisma</li>
+        <li class="tech-pill">AI Provider Integrations</li>
+        <li class="tech-pill">Supabase</li>
+        <li class="tech-pill">Render</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong class="footer-brand">LegalAssist</strong>
+        <p class="footer-note">
+          Static recruiter gateway for automatic Render Free-tier cold-start wake-up.
+        </p>
+      </div>
+      <div class="footer-links">
+        <a
+          href="https://github.com/Praharsh724/legalcasesummarizer"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub Repository
+        </a>
+        <a href="https://legalcasesummarizer.onrender.com">
+          Live Application
+        </a>
+      </div>
+      <p class="footer-copy">&copy; 2026 LegalAssist. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
