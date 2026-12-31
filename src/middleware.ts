@@ -45,18 +45,30 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
+
+  const buildRedirect = (targetPath: string, preserveSearch = false) => {
+    const forwardedHost = request.headers.get("x-forwarded-host");
+    const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+    const origin =
+      process.env.NODE_ENV !== "development" && forwardedHost
+        ? `${forwardedProto}://${forwardedHost}`
+        : request.nextUrl.origin;
+    const search = preserveSearch ? request.nextUrl.search : "";
+    return NextResponse.redirect(`${origin}${targetPath}${search}`);
+  };
+
+  // If Supabase OAuth falls back to /?code=..., forward to /auth/callback on the same origin
+  if (pathname === "/" && searchParams.has("code") && !user) {
+    return buildRedirect("/auth/callback", true);
+  }
 
   if (!user && !PUBLIC_PATHS.has(pathname) && !pathname.startsWith("/api/")) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    return NextResponse.redirect(loginUrl);
+    return buildRedirect("/login");
   }
 
   if (user && (pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password")) {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/";
-    return NextResponse.redirect(homeUrl);
+    return buildRedirect("/");
   }
 
   return response;

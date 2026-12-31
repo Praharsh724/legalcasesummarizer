@@ -7,13 +7,20 @@ export async function GET(request: NextRequest) {
   const next = searchParams.get("next") ?? "/";
   const safeNext = next.startsWith("/") ? next : "/";
 
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+  const resolvedOrigin =
+    process.env.NODE_ENV !== "development" && forwardedHost
+      ? `${forwardedProto}://${forwardedHost}`
+      : origin;
+
   if (code) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(`${origin}${safeNext}`);
+      return NextResponse.redirect(`${resolvedOrigin}${safeNext}`);
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=oauth_callback_failed`);
+  return NextResponse.redirect(`${resolvedOrigin}/login?error=oauth_callback_failed`);
 }
