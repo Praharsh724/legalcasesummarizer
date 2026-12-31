@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthEditorialShell } from '@/components/auth-editorial-shell';
+import { GoogleAuthButton } from '@/components/google-auth-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -132,7 +133,7 @@ export default function LoginPage() {
 
           <Button
             type="submit"
-            className="w-full h-11 bg-[#111111] text-[#F6F5EF] hover:bg-[#1C1C1C]"
+            className="w-full h-11 bg-[#087C72] text-white hover:bg-[#075B55] rounded-[14px]"
             disabled={isLoading}
           >
             {isLoading ? (
@@ -145,6 +146,27 @@ export default function LoginPage() {
             )}
           </Button>
         </form>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-[#E5E7E2]" />
+          <span className="mx-3 shrink text-[11px] uppercase tracking-wider text-[#6B7280]">
+            or
+          </span>
+          <div className="flex-grow border-t border-[#E5E7E2]" />
+        </div>
+
+        <GoogleAuthButton
+          label="Sign in with Google"
+          disabled={isLoading}
+          onError={(msg) => {
+            setErrorMessage(msg);
+            toast({
+              title: 'Google Sign-In Failed',
+              description: msg,
+              variant: 'destructive',
+            });
+          }}
+        />
 
         <div className="pt-4 border-t border-[#E4E2DB] text-center">
           <p className="text-xs text-[#686B70]">

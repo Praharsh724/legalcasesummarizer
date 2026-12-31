@@ -2,7 +2,13 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseAuthConfigured } from "@/lib/env";
 
-const PUBLIC_PATHS = new Set(["/", "/login", "/signup", "/forgot-password"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/auth/callback",
+]);
 
 export async function middleware(request: NextRequest) {
   if (!isSupabaseAuthConfigured()) {
